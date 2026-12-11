@@ -17,8 +17,40 @@ Safe Arabic Reshaper & BiDi Pre-Processor for Game Localization
 
 import re
 import textwrap
+import unicodedata
 import arabic_reshaper
 from bidi.algorithm import get_display
+
+# Strong-RTL (bidi class "R") sentinel pool used to stand in for protected tokens
+# during reshaping/BiDi. Must be class R (NOT Private Use Area, which is class L
+# and would break token placement). Mende Kikakui first (rare in game text), then
+# Adlam, Samaritan, N'Ko, and Hebrew as the last resort. Any sentinel candidate
+# that already appears in the input line is skipped, so real text is never
+# mistaken for a token.
+_SENTINEL_RANGES = (
+    (0x1E800, 0x1E8C4),  # Mende Kikakui
+    (0x1E900, 0x1E943),  # Adlam letters
+    (0x0800, 0x0815),    # Samaritan letters
+    (0x07CA, 0x07EA),    # N'Ko letters
+    (0x05D0, 0x05EA),    # Hebrew letters
+)
+SENTINEL_POOL = tuple(
+    chr(cp)
+    for lo, hi in _SENTINEL_RANGES
+    for cp in range(lo, hi + 1)
+    if unicodedata.bidirectional(chr(cp)) == "R"
+)
+
+
+def _sentinels_for(text: str, count: int) -> list:
+    present = set(text)
+    free = [c for c in SENTINEL_POOL if c not in present]
+    if count > len(free):
+        raise ValueError(
+            f"Line has {count} protected tokens; only {len(free)} free strong-RTL "
+            f"sentinels available. Split the line before shaping."
+        )
+    return free[:count]
 
 RESHAPER = arabic_reshaper.ArabicReshaper(configuration={
     "delete_harakat": False,
@@ -41,18 +73,20 @@ def shape_token_if_plural(tok: str) -> str:
 def shape_line(line: str) -> str:
     if not line or not ARABIC_RE.search(line):
         return line
+    raw_tokens = TOKEN_RE.findall(line)
+    sentinels = _sentinels_for(line, len(raw_tokens))
     tokens = []
 
     def repl(m):
         idx = len(tokens)
         tokens.append(shape_token_if_plural(m.group(0)))
-        return chr(0x05D0 + idx)
+        return sentinels[idx]
 
     protected = TOKEN_RE.sub(repl, line)
     reshaped = RESHAPER.reshape(protected)
     vis = get_display(reshaped, base_dir="R")
     for idx, tok in enumerate(tokens):
-        vis = vis.replace(chr(0x05D0 + idx), tok)
+        vis = vis.replace(sentinels[idx], tok)
     return vis
 
 
