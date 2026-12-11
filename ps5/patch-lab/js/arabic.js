@@ -120,9 +120,15 @@
   /* convert stored text to something a person can read (logical order, base letters) */
   function readable(s, st) {
     if (st === 'visual') {
-      return s.split('\n').map((line) => [...line].reverse().join('').normalize('NFKC')
-        .replace(/[()[\]{}<>]/g, (c) => ({ '(': ')', ')': '(', '[': ']', ']': '[', '{': '}', '}': '{', '<': '>', '>': '<' }[c]))
-        .replace(/[A-Za-z0-9][A-Za-z0-9 .,:/%+-]*[A-Za-z0-9]|[A-Za-z0-9]/g, (w) => [...w].reverse().join(''))).join('\n');
+      const ltr = /[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}0-9]+(?:[ .,:/%+-]+[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}\p{Script=Hangul}0-9]+)*/gu;
+      const mirror = {'(':')',')':'(','[':']',']':'[','{':'}','}':'{','<':'>','>':'<','«':'»','»':'«'};
+      const plain = line => [...line].reverse().join('').normalize('NFKC')
+        .replace(/[()[\]{}<>«»]/g,c=>mirror[c]).replace(ltr,w=>[...w].reverse().join(''));
+      // A Smart String keeps its argument and branch order even in visual storage.
+      return s.split('\n').map(line=>line.split(/(\{[\w.]+:plural:[^{}]*\})/g).reverse()
+        .map(part=>/^\{[\w.]+:plural:/.test(part)
+          ? part.replace(/(:plural:)([^{}]*)\}$/,(_,prefix,body)=>prefix+body.split('|').map(plain).join('|')+'}')
+          : plain(part)).join('')).join('\n');
     }
     if (st === 'logical-shaped' || st === 'shaped-ambiguous') return s.normalize('NFKC');
     return s;

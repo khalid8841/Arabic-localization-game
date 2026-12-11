@@ -131,12 +131,12 @@
       if (r.kind === 'font') fromTtf(r.font ? r.font.full || r.name : r.name, r.ttf, r.side, r.name, null, 'file');
       if (r.scan) {
         for (const f of r.scan.fonts) fromTtf(f.name, f.ttf, r.side, r.name + ' › ' + f.file, f.pathId, 'unity');
-        for (const t of r.scan.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + t.file, group: r.id + ':' + t.file, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: t.source ? t.source.fileId : null, fallbacks: t.fallbacks.map((x) => String(x.pathId)), family: t.family || '', atlas: t.atlas || null, rects: t.rects || null });
+        for (const t of r.scan.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + t.file, group: r.id + ':' + t.file, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: t.source ? t.source.fileId : null, external: t.fallbacks.some(x=>x.fileId!==0), fallbacks: t.fallbacks.filter(x=>x.fileId===0).map((x) => String(x.pathId)), family: t.family || '', atlas: t.atlas || null, rects: t.rects || null });
       }
       if (r.payload) {
         for (const g of r.payload.groups) {
           for (const f of g.fonts) { const e = fromTtf(f.name, f.ttf, r.side, r.name + ' › ' + g.name, f.pathId, 'payload'); e.group = r.id + ':' + g.name; }
-          for (const t of g.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + g.name, group: r.id + ':' + g.name, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: 0, fallbacks: t.fallbacks.map((x) => String(x.pathId)), family: '' });
+          for (const t of g.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + g.name, group: r.id + ':' + g.name, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: 0, external: t.fallbacks.some(x=>x.fileId!==0), fallbacks: t.fallbacks.filter(x=>x.fileId===0).map((x) => String(x.pathId)), family: '' });
         }
       }
     }
@@ -150,23 +150,26 @@
       f.fallbackFonts = f.fallbacks.map((id) => byGroup.get(f.group + '#' + id)).filter(Boolean);
     }
     /* effective coverage of TMP assets: static table + source font when dynamic + fallbacks */
-    const memo = new Map();
-    function eff(f, stack) {
-      if (f.kind !== 'tmp') return { cps: f.cps, uncertain: false };
-      if (memo.has(f.uid)) return memo.get(f.uid);
-      if (stack.has(f.uid)) return { cps: new Set(), uncertain: false };
-      stack.add(f.uid);
-      const cps = new Set(f.static);
-      let uncertain = f.method !== 'typetree';
-      const dyn = f.mode === 1 || f.mode === 2;
-      if (f.sourceFont && (dyn || f.mode === null)) { for (const c of f.sourceFont.cps) cps.add(c); if (f.mode === null) uncertain = true; }
-      for (const fb of f.fallbackFonts) { const e = eff(fb, stack); for (const c of e.cps) cps.add(c); if (e.uncertain) uncertain = true; }
-      stack.delete(f.uid);
-      const res = { cps, uncertain };
-      memo.set(f.uid, res);
-      return res;
+    // Per-root traversal also handles cyclic fallback graphs without caching partial unions.
+    for (const root of list) {
+      const pending = [root], seen = new Set(), cover = new Set();
+      let uncertain = false;
+      while (pending.length) {
+        const f = pending.pop();
+        if (seen.has(f)) continue;
+        seen.add(f);
+        for (const cp of (f.kind === 'tmp' ? f.static : f.cps)) cover.add(cp);
+        if (f.kind !== 'tmp') continue;
+        if (f.method !== 'typetree' || f.external || f.fallbacks.length !== f.fallbackFonts.length) uncertain = true;
+        if (f.mode !== 0 && f.sourceFont) {
+          pending.push(f.sourceFont);
+          if (f.mode == null) uncertain = true;
+        }
+        pending.push(...f.fallbackFonts);
+      }
+      root.cover = cover;
+      root.uncertain = uncertain;
     }
-    for (const f of list) { const e = eff(f, new Set()); f.cover = e.cps; f.uncertain = e.uncertain; }
     for (const f of list) {
       let a = 0, pres = 0;
       for (const c of f.cover) { if (c >= 0x0621 && c <= 0x064A) a++; else if ((c >= 0xFE70 && c <= 0xFEFC) || (c >= 0xFB50 && c <= 0xFDFF)) pres++; }
@@ -293,6 +296,16 @@
     const union = new Set();
     for (const f of active) for (const c of f.cover) union.add(c);
     const tmps = active.filter((f) => f.kind === 'tmp');
+    for (const t of tmps) {
+      if (t.external || t.fallbacks.length !== t.fallbackFonts.length) item('fonts','warn',t.name+' • مرجع بديل غير محسوم','ارفع ملف الخط المرتبط وتحقق من مرجع الملف والكائن معًا.');
+      const indirect = needAr.filter(c => !t.static.has(c) && t.cover.has(c));
+      if (indirect.length) item('fonts','warn',t.name+' • '+indirect.length+' حرف خارج الجدول الأساسي','التغطية تعتمد على مصدر ديناميكي أو خط بديل. اختبر الشاشة التي تستخدم هذا الخط. '+indirect.slice(0,8).map(c=>'U+'+c.toString(16).toUpperCase()).join(' '),{code:'indirect'});
+      const prev = oFonts.filter(o=>o.kind==='tmp' && o.name===t.name);
+      if(t.side==='patched' && prev.length===1) {
+        if(String(prev[0].pathId)!==String(t.pathId)) item('fonts','warn',t.name+' • تغيّر PathID','راجع مرجع الخط في الإصدار الحالي قبل البناء.');
+        if(prev[0].mode===0 && [1,2].includes(t.mode)) item('fonts','warn',t.name+' • تحوّل الخط من ثابت إلى ديناميكي','قابلية الكتابة في الأطلس غير مثبتة. اعزل التغيير قبل تجربة الجهاز.');
+      }
+    }
     const fontStats = { need: need.size, needArabic: needAr.length, missing: [], missingOther: [] };
     if (!active.length) {
       if (needAr.length) item('fonts', 'warn', 'ما رفعت خطوط اللعبة: ما أقدر أتأكد إن العربي بيظهر', 'أشهر سبب للنص الفاضي (زي قائمة Silksong) خط ما فيه حروف عربية. ارفع ملف الخطوط أو حزمة الواجهة من اللعبة، المرقّعة أو الأصلية.', { code: 'nofonts' });
@@ -303,19 +316,19 @@
       const symbolish = (c) => (c >= 0xA0 && c <= 0xBF) || c === 0xD7 || c === 0xF7 || (c >= 0x2000 && c <= 0x206F) || (c >= 0x20A0 && c <= 0x20CF) || (c >= 0x2100 && c <= 0x21FF) || (c >= 0x2500 && c <= 0x27BF);
       const missingOther = [...need].filter((c) => !isArabic(c) && !union.has(c) && symbolish(c));
       fontStats.missing = missing; fontStats.missingOther = missingOther;
-      if (needAr.length && unionAr < 10) {
-        item('fonts', 'fail', 'ولا خط فيه حروف عربية: النص بيطلع فاضي', 'خطوط اللعبة (' + active.length + ') كلها بدون عربي. هذا نفس اللي صار بقائمة Silksong: الإطار يطلع والكلام لا. لازم ترقيع خط بحروف عربية' + (profile === 'shaping' ? '.' : ' وأشكالها (FE70–FEFF).'), { code: 'noarabic' });
+      if (needAr.length && unionAr === 0 && missing.length) {
+        item('fonts', tmps.some(t=>t.uncertain) ? 'warn' : 'fail', 'ما وجدت حروف عربية في الخطوط المرفوعة', 'خطوط اللعبة (' + active.length + ') كلها بدون عربي. هذا نفس اللي صار بقائمة Silksong: الإطار يطلع والكلام لا. لازم ترقيع خط بحروف عربية' + (profile === 'shaping' ? '.' : ' وأشكالها (FE70–FEFF).'), { code: 'noarabic' });
       } else if (missing.length) {
-        item('fonts', 'fail', missing.length + ' حرف مستخدم في الترجمة مو موجود في أي خط', 'هذي الحروف بتطلع فاضية أو مربعات في اللعبة.', { code: 'missing', chars: missing });
+        item('fonts', tmps.some(t=>t.uncertain) ? 'warn' : 'fail', missing.length + ' حرف مستخدم في الترجمة مو موجود في أي خط', 'هذي الحروف بتطلع فاضية أو مربعات في اللعبة.', { code: 'missing', chars: missing });
       } else if (needAr.length) {
-        item('fonts', 'ok', 'كل الحروف العربية المستخدمة (' + needAr.length + ') موجودة في الخطوط', tmps.some((t) => t.uncertain) ? 'قراءة بعض خطوط TextMeshPro تقريبية (الملف بدون TypeTree).' : '');
+        item('fonts', 'ok', 'مجموع الخطوط يغطي كل الحروف العربية المستخدمة (' + needAr.length + ') ضمن الملفات المرفوعة', tmps.some((t) => t.uncertain) ? 'قراءة بعض خطوط TextMeshPro تقريبية (الملف بدون TypeTree).' : '');
       }
       if (missingOther.length && unionAr >= 10) item('fonts', 'warn', missingOther.length + ' رمز غير عربي مو موجود في الخطوط', 'رموز مثل « » … تطلع مربعات إذا الخط ما فيه.', { code: 'missing-other', chars: missingOther });
-      const noAr = tmps.filter((t) => !t.hasArabic);
+      const noAr = tmps.filter((t) => !t.hasArabic && !needAr.some(c=>t.cover.has(c)));
       if (tmps.length && noAr.length === tmps.length && needAr.length && unionAr >= 10) {
-        item('fonts', 'fail', 'خطوط TextMeshPro كلها بدون عربي', 'فيه خط عادي بحروف عربية بس ولا خط TMP يقدر يرسمها (لا في جدوله ولا في خطه المصدر ولا البدائل). نصوص الواجهة بتطلع فاضية.', { code: 'tmp-noarabic', fonts: noAr.map((t) => t.name) });
+        item('fonts', tmps.some(t=>t.uncertain) ? 'warn' : 'fail', 'خطوط TextMeshPro كلها بدون عربي', 'فيه خط عادي بحروف عربية بس ولا خط TMP يقدر يرسمها (لا في جدوله ولا في خطه المصدر ولا البدائل). نصوص الواجهة بتطلع فاضية.', { code: 'tmp-noarabic', fonts: noAr.map((t) => t.name) });
       } else if (noAr.length && needAr.length) {
-        item('fonts', 'warn', noAr.length + ' من خطوط TextMeshPro بدون عربي', 'لو اللعبة تكتب العربي بواحد منها (مثلًا خط القوائم) بيطلع فاضي، زي قائمة Silksong. أضف له خط بديل (Fallback) فيه عربي.', { code: 'tmp-some', fonts: noAr.map((t) => t.name + (t.uncertain ? ' (تقريبي)' : '')) });
+        item('fonts', 'warn', noAr.length + ' من خطوط TextMeshPro بدون عربي', 'لو اللعبة تكتب العربي بواحد منها (مثلًا خط القوائم) بيطلع فاضي، تحقق من الخط المستخدم فعليًا قبل اختيار الحل.', { code: 'tmp-some', fonts: noAr.map((t) => t.name + (t.uncertain ? ' (تقريبي)' : '')) });
       }
       for (const t of tmps) {
         if (!t.hasArabic || (t.mode === 1 || t.mode === 2)) continue;

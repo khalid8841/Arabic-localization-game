@@ -28,7 +28,7 @@ check(A.analyze({ ar: 'Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©' }, 'shaping').issues.some(
 let same = 0, tot = 0;
 for (let i = 0; i < ref.visual.length; i++) { const v = ref.visual[i]; if (v.includes('\n') || A.state(v).state !== 'visual') continue; tot++; if (A.readable(v, 'visual') === ref.logical[i].normalize('NFKC')) same++; }
 console.log(`readable(): ${same}/${tot} single-line visual strings convert back exactly`);
-check(same / tot > 0.8, 'readable mostly exact');
+check(same === tot && tot >= 1378, 'readable exact on reference corpus');
 // formats
 const p = PL.formats.parse('﻿{"a":"س","b":{"c":"ص"}}', 'x.json');
 check(p.entries.length === 2 && p.entries[1].key === 'b/c' && p.notes.some(n => /BOM/.test(n.msg)), 'json nested + BOM note');

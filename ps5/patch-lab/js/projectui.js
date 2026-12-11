@@ -10,7 +10,7 @@
   const P = { rep: null, filter: 'all', loaded: false };
 
   /* ---------- views ---------- */
-  const VIEWS = ['check', 'project', 'steps'];
+  const VIEWS = ['check', 'project', 'steps', 'qa'];
   function route() {
     const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'check';
     document.body.dataset.view = v;

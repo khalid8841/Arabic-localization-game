@@ -77,6 +77,8 @@ def simulate(case):
             fail("UE shapes itself (HarfBuzz/ICU): pre-shaped PF-B text renders wrong; send logical")
         if missing: warn(f"{len(missing)} chars missing from font cmap")
     elif engine in ("unity_tmp_dynamic", "unity_legacy_dynamic"):
+        if engine == "unity_tmp_dynamic" and case.get("atlas_writable") is not True:
+            warn("Runtime atlas writability not confirmed on device")
         if case.get("population_mode") != "dynamic":
             fail("AtlasPopulationMode=Static: no glyph generation at runtime -> boxes (MOUSE v1)")
         if not case.get("source_font_set"):

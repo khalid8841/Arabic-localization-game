@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مختبر التعريب</title>
 <meta name="claude:search" content="أداة تفحص ملفات تعريب الألعاب للعربي قبل تركيبها على السوني: ترفع الملفات المرقّعة أو ملف الترجمة وتعطيك حكم واضح (خربان، يحتاج تأكد، سليم) مع الأسباب وبرومت جاهز للحل. فيها تحليل مشروع تعريب كامل من GitHub يحدد الملف والسطر لكل غلط، وخطوات التعريب مرحلة مرحلة. تقرأ حزم Unity وجداول النصوص وخطوط TextMeshPro وتتأكد من الخطوط والتشكيل والمتغيرات والمنصة. فيها شاشة تلفزيون تحاكي كيف بيطلع النص في اللعبة. Arabic game localization checker, patch validator, font coverage and RTL preview.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;700&display=swap">
 <style>
 /* plan: a working bench, not a brochure.
    1 verdict = one full-width colour field (red fail, ochre check, green pass, charcoal empty) that names the reason
@@ -175,6 +172,14 @@ td.ar{font-size:16px}
 .dropall{position:fixed;inset:0;background:rgba(29,91,214,.18);border:4px dashed var(--acc);display:none;z-index:9;pointer-events:none}
 .dragging .dropall{display:block}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:5.5em;margin-inline-start:-6em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}td.en{text-align:start}}
+body:not([data-view=qa]) .v-qa,body[data-view=qa] :is(.v-check,.v-project,.v-steps){display:none}
+.v-qa textarea{width:100%;min-height:240px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);font:15px/1.6 monospace}
+.v-qa .qbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0}
+.v-qa input{max-width:100%;color:inherit}
+.v-qa input[type=number]{width:82px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px}
+#qa-run{background:#164fbc;color:white}
+#qa-list{padding:0;list-style:none}
+#qa-list li{margin:10px 0;padding:12px;background:var(--panel);overflow-wrap:anywhere}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -182,6 +187,7 @@ td.ar{font-size:16px}
 <div class="dropall" aria-hidden="true"></div>
 <nav class="tabs" aria-label="أقسام المختبر"><div class="wrap">
   <a href="#check" data-tab="check">فحص الملفات</a>
+  <a href="#qa" data-tab="qa">جودة الترجمة</a>
   <a href="#project" data-tab="project">تحليل مشروع GitHub</a>
   <a href="#steps" data-tab="steps">خطوات التعريب</a>
 </div></nav>
@@ -289,6 +295,20 @@ td.ar{font-size:16px}
   </div>
 </section>
 
+<section class="band v-qa"><div class="wrap">
+<h1>جودة الترجمة</h1>
+<p>قارن العربية الكاملة ونسخة الحوار والشرح بالإنجليزية الأصلية. كل الفحص يتم على جهازك.</p>
+<details><summary>كيف أجهّز الملف؟</summary>
+<p>اضغط «جرّب مثالًا» لعرض نموذج JSON. انسخ جدول الإنجليزية المستقل في original. ضع لكل مفتاح نص الإنجليزية الحالي en والترجمة الكاملة full والجزئية partial داخل rows. القاموس glossary اختياري. استخدم النص المنطقي قبل التشكيل.</p>
+<p>الأنواع المترجمة في الجزئية هي dialogue للحوار وhelp للشرح وbutton للأزرار وimage لنصوص الصور. تبقى item وcharacter وworld وplace وother بالإنجليزية. أضف أسماء الأماكن والشخصيات داخل الحوارات للقاموس الإنجليزي في partial.</p></details>
+<div class="qbar"><button id="qa-demo">جرّب مثالًا</button><input type="file" id="qa-file" aria-label="ملف المراجعة" accept=".json"></div>
+<textarea id="qa-data" dir="ltr" aria-label="بيانات الترجمة" placeholder="الصق ملف JSON هنا" spellcheck="false"></textarea>
+<div class="qbar"><label>العرض بالبكسل <input id="qa-width" type="number" value="480" min="1"></label>
+<label>الأسطر <input id="qa-lines" type="number" value="2" min="1"></label>
+<button id="qa-run">راجع الترجمة</button><button id="qa-save" disabled>نزّل التقرير</button></div>
+<p>القياس تقديري بخط المتصفح بحجم 24 بكسل. المتغيرات محسوبة كما كُتبت. اعتمد لقطة اللعبة للتأكد.</p>
+<h2 id="qa-summary" aria-live="polite">جاهز للمراجعة</h2><ul id="qa-list"></ul>
+</div></section>
 <section class="band v-project ptop">
   <div class="wrap head">
     <div class="ttl">
@@ -368,6 +388,7 @@ td.ar{font-size:16px}
 <script src="js/hash.js"></script>
 <script src="js/font.js"></script>
 <script src="js/arabic.js"></script>
+<script src="js/qa.js"></script>
 <script src="js/formats.js"></script>
 <script src="js/atlas.js"></script>
 <script src="js/unity.js"></script>

@@ -231,6 +231,11 @@
       kv.push(['الملف', (f.side === 'original' ? 'أصلي: ' : '') + f.file]);
       if (f.kind === 'tmp') {
         kv.push(['الوضع', f.mode === null || f.mode === undefined ? 'غير معروف' : MODE[f.mode] || String(f.mode)]);
+        kv.push(['PathID',String(f.pathId)]);
+        if (need.length) {
+          kv.push(['مباشر',need.filter(c=>f.static.has(c)).length+' من '+need.length]);
+          kv.push(['يعتمد على مصدر أو بديل',need.filter(c=>!f.static.has(c)&&f.cover.has(c)).length+' حرف']);
+        }
         kv.push(['جدوله', f.static.size + ' حرف']);
         kv.push(['الخط المصدر', f.sourceFont ? f.sourceFont.name : f.source ? 'برا هالملف' : '—']);
         if (f.fallbackFonts.length) kv.push(['البدائل', f.fallbackFonts.map((x) => x.name).join('، ')]);

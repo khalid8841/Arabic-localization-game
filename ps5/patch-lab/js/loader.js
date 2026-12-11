@@ -307,39 +307,47 @@
     }
   }
 
-  /* Addressables catalog.json: bundles with a CRC are rejected by the game once modified */
-  function catalogCheck(recs) {
-    const cats = recs.filter((r) => r.catalogText);
-    for (const r of recs) r.catalogCheck = null;
-    if (!cats.length) return;
-    for (const cat of cats) {
-      const info = parseCatalog(cat.catalogText);
-      for (const p of recs) {
-        if (p.side !== 'patched' || p.kind !== 'bundle') continue;
-        const hit = info.find((x) => x.bundle && p.name.toLowerCase().startsWith(x.bundle.toLowerCase().replace(/\.bundle$/, '')));
-        if (!hit) continue;
-        p.catalogCheck = [hit.crc ? { sev: 'fail', title: 'الكتالوج يتحقق من CRC للحزمة «' + p.name + '»', detail: 'CRC=' + hit.crc + ': اللعبة بترفض الحزمة المعدّلة. لازم تصفّر m_Crc لهالحزمة في الكتالوج (تعديل نسخة منه).' } : { sev: 'ok', title: 'الكتالوج ما يتحقق من CRC للحزمة «' + p.name + '»', detail: 'm_Crc = 0' }];
-      }
-    }
-  }
+  // Preserve unknown values. A declared CRC alone proves neither acceptance nor rejection.
   function parseCatalog(text) {
     const out = [];
-    let json = null;
-    try { json = JSON.parse(text); } catch (e) { return out; }
-    const blob = json && json.m_ExtraDataString;
-    if (typeof blob !== 'string') return out;
-    const u8 = b64ToU8(blob);
-    const variants = [PL.decodeUtf8(u8), new TextDecoder('utf-16le').decode(u8)];
-    const re = /\{[^{}]*"m_BundleName"\s*:\s*"([^"]+)"[^{}]*\}/g;
-    for (const t of variants) {
-      let m;
-      while ((m = re.exec(t))) {
-        const crc = /"m_Crc"\s*:\s*(\d+)/.exec(m[0]);
-        out.push({ bundle: m[1], crc: crc ? +crc[1] : 0 });
+    try {
+      const bytes = b64ToU8(JSON.parse(text).m_ExtraDataString);
+      for (const enc of ['utf-8','utf-16le']) {
+        const decoded = new TextDecoder(enc).decode(bytes);
+        for (const m of decoded.matchAll(/\{[^{}]*"m_BundleName"[^{}]*\}/g)) {
+          let obj;
+          try { obj = JSON.parse(m[0]); } catch { continue; }
+          const {m_BundleName:bundle,m_Crc:crc,m_BundleSize:size} = obj;
+          if (typeof bundle !== 'string' || !bundle) continue;
+          const valid = n => Number.isSafeInteger(n) && n >= 0;
+          out.push({bundle,crc:valid(crc) && crc <= 4294967295 ? crc : null,size:valid(size)?size:null});
+        }
+        if (out.length) break;
       }
-      if (out.length) break;
-    }
+    } catch { return []; }
     return out;
+  }
+
+  function catalogCheck(recs) {
+    const cats = recs.filter(r => r.catalogText || /^catalog.*\.(json|bin)$/i.test(r.name));
+    const current = cats.filter(c => c.side === 'patched');
+    const entries = (current.length ? current : cats).flatMap(c => parseCatalog(c.catalogText));
+    const key = name => name.split(/[\\/]/).pop().replace(/\.bundle$/i,'').toLowerCase();
+    for (const p of recs) {
+      p.catalogCheck = null;
+      if (!cats.length || p.side !== 'patched' || p.kind !== 'bundle') continue;
+      const hits = entries.filter(e => key(e.bundle) === key(p.name));
+      const add = (sev,title,detail) => p.catalogCheck.push({sev,title:p.name+' • '+title,detail});
+      p.catalogCheck = [];
+      if (hits.length !== 1) {
+        add('warn','تعذّر التحقق من الكتالوج',hits.length?'أكثر من سجل مطابق. راجع الإصدار والمسار.':'لا يوجد تطابق دقيق أو الصيغة غير مدعومة. يلزم سجل JSON قابل للقراءة.');
+        continue;
+      }
+      const {crc,size} = hits[0];
+      if (crc === 0) add('ok','قيمة CRC صفر','حسب سجل الكتالوج المرفوع فقط.');
+      else add('warn',crc === null?'قيمة CRC غير معروفة':'يلزم التحقق من CRC','قارن مع بيانات البناء لنفس الإصدار. القيمة المسجلة '+(crc ?? 'غير متاحة'));
+      if (size === null || size !== p.size) add('warn','راجع حجم الحزمة','الحجم المسجل '+(size ?? 'غير معروف')+'، المرفوع '+p.size+' بايت.');
+    }
   }
 
   async function prepare(recs, progress) {
@@ -350,5 +358,5 @@
     catalogCheck(recs);
   }
 
-  PL.loader = { ingest, scanAll, pairOriginals, compareAll, hashForManifests, prepare, unzip, gunzip, parseCatalog, KIND_LABEL };
+  PL.loader = { ingest, scanAll, pairOriginals, compareAll, hashForManifests, prepare, catalogCheck, unzip, gunzip, parseCatalog, KIND_LABEL };
 })(globalThis.PL = globalThis.PL || {});
