@@ -63,7 +63,8 @@
     const cbi = r.u32(), ubi = r.u32();
     b.flags = r.u32();
     const rev = parseRevision(b.unityRevision);
-    const newFlags = !(rev[0] < 2020 || (rev[0] === 2020 && verLess(rev, [2020, 3, 34])) ||
+    /* modern builds write the placeholder 5.x.x / 0.0.0 in the bundle header: the real version is only in the serialized file */
+    const newFlags = rev[0] === 0 || !(rev[0] < 2020 || (rev[0] === 2020 && verLess(rev, [2020, 3, 34])) ||
       (rev[0] === 2021 && verLess(rev, [2021, 3, 2])) || (rev[0] === 2022 && verLess(rev, [2022, 1, 1])));
     if (newFlags ? (b.flags & 0x1400) : (b.flags & 0x200)) throw new Error('الحزمة مشفّرة (UnityCN)، ما أقدر أقرأها');
     let pos = r.pos;
