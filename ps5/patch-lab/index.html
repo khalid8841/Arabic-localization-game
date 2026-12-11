@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>مختبر التعريب</title>
-<meta name="claude:search" content="أداة تفحص ملفات تعريب الألعاب للعربي قبل تركيبها على السوني: ترفع الملفات المرقّعة أو ملف الترجمة وتعطيك حكم واضح (خربان، يحتاج تأكد، سليم) مع الأسباب. تقرأ حزم Unity وجداول النصوص وخطوط TextMeshPro وتتأكد من الخطوط والتشكيل والمتغيرات والمنصة. فيها شاشة تلفزيون تحاكي كيف بيطلع النص في اللعبة. Arabic game localization checker, patch validator, font coverage and RTL preview.">
+<meta name="claude:search" content="أداة تفحص ملفات تعريب الألعاب للعربي قبل تركيبها على السوني: ترفع الملفات المرقّعة أو ملف الترجمة وتعطيك حكم واضح (خربان، يحتاج تأكد، سليم) مع الأسباب وبرومت جاهز للحل. فيها تحليل مشروع تعريب كامل من GitHub يحدد الملف والسطر لكل غلط، وخطوات التعريب مرحلة مرحلة. تقرأ حزم Unity وجداول النصوص وخطوط TextMeshPro وتتأكد من الخطوط والتشكيل والمتغيرات والمنصة. فيها شاشة تلفزيون تحاكي كيف بيطلع النص في اللعبة. Arabic game localization checker, patch validator, font coverage and RTL preview.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Readex+Pro:wght@500;700&display=swap">
@@ -115,6 +115,32 @@ select,input[type=search]{min-height:44px;padding:8px 12px;border-radius:10px;bo
 .seebtns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.seebtns button{min-height:40px;padding:6px 12px;border-radius:999px;font-size:14px;background:var(--bg)}
 .seebtns button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .seebtns button b{font-weight:700;color:var(--fail);margin-inline-start:4px}.seebtns button[aria-pressed=true] b{color:inherit}
+.tabs{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding-inline:max(4vw,16px)}
+.tabs .wrap{display:flex;gap:4px;overflow-x:auto}
+.tabs a{flex:none;display:flex;align-items:center;min-height:48px;padding:0 14px;color:var(--mut);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+.tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--acc)}
+body[data-view=check] .v-project,body[data-view=check] .v-steps,body[data-view=project] .v-check,body[data-view=project] .v-steps,body[data-view=steps] .v-check,body[data-view=steps] .v-project{display:none}
+.ptop{padding-bottom:18px}
+.ctrl input[type=text]{display:block;margin-top:4px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px;width:min(100%,300px)}
+.pgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.pgrid{grid-template-columns:1fr}}
+.pside{display:grid;gap:16px}.pside pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0;max-height:300px;overflow:auto}
+.pside .link{margin-inline-start:10px}
+.pfilter{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.pfilter button{min-height:40px;padding:6px 12px;border-radius:999px;font-size:14px;background:var(--bg)}
+.pfilter button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.where{direction:ltr;text-align:left;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.where a{color:var(--acc)}
+.code{grid-column:2;direction:ltr;text-align:left;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-inline-start:3px solid var(--fail);border-radius:8px;padding:6px 10px;overflow-x:auto;white-space:pre}
+.it[data-s=warn] .code{border-inline-start-color:var(--warn)}.it[data-s=info] .code{border-inline-start-color:var(--info)}
+.it .fx{grid-column:2;font-size:15px}.it .fx b{color:var(--ok)}
+.lead{font-size:17px;max-width:70ch;margin:10px 0 20px}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:14px;counter-reset:st}
+.steps>li{counter-increment:st;display:grid;grid-template-columns:52px minmax(0,1fr);gap:4px 16px;background:var(--panel);border-radius:14px;padding:16px}
+.steps>li::before{content:counter(st);grid-row:span 4;width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:700 20px/1 "Readex Pro",sans-serif}
+.steps h3{font-size:20px;margin:6px 0 4px}.steps ul{margin:4px 0;padding-inline-start:20px}.steps li li{margin-bottom:3px}
+.steps .gate{font-weight:600;color:var(--fail)}
+.steps details summary{cursor:pointer;color:var(--acc);font-weight:600;min-height:40px;display:flex;align-items:center}
+.steps pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.7 "IBM Plex Sans Arabic","Segoe UI",Tahoma,sans-serif;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0}
 .empty-note{padding:16px;border-radius:12px;background:var(--panel);color:var(--mut)}
 /* strings */
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
@@ -152,9 +178,14 @@ td.ar{font-size:16px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
-<body>
+<body data-view="check">
 <div class="dropall" aria-hidden="true"></div>
-<header class="band top">
+<nav class="tabs" aria-label="أقسام المختبر"><div class="wrap">
+  <a href="#check" data-tab="check">فحص الملفات</a>
+  <a href="#project" data-tab="project">تحليل مشروع GitHub</a>
+  <a href="#steps" data-tab="steps">خطوات التعريب</a>
+</div></nav>
+<header class="band top v-check">
   <div class="wrap head">
     <div class="ttl">
       <h1>مختبر التعريب</h1>
@@ -191,7 +222,7 @@ td.ar{font-size:16px}
   </div>
 </header>
 
-<section class="band verdict" id="verdict" data-v="empty" aria-live="polite">
+<section class="band verdict v-check" id="verdict" data-v="empty" aria-live="polite">
   <div class="wrap">
     <div>
       <div class="vh" id="vh">ارفع ملفات التعريب</div>
@@ -204,7 +235,7 @@ td.ar{font-size:16px}
   </div>
 </section>
 
-<main class="band main">
+<main class="band main v-check">
   <div class="wrap">
     <div>
       <div class="tv">
@@ -231,7 +262,7 @@ td.ar{font-size:16px}
   </div>
 </main>
 
-<section class="band strings" id="strings">
+<section class="band strings v-check" id="strings">
   <div class="wrap">
     <h2>النصوص</h2>
     <div class="tools">
@@ -243,7 +274,7 @@ td.ar{font-size:16px}
   </div>
 </section>
 
-<section class="band" id="fontsec">
+<section class="band v-check" id="fontsec">
   <div class="wrap">
     <h2>الخطوط</h2>
     <p class="mut small" style="margin-bottom:12px" id="fnote">الشريط = كم حرف عربي من المستخدمة في الترجمة موجود بالخط.</p>
@@ -251,10 +282,71 @@ td.ar{font-size:16px}
   </div>
 </section>
 
-<section class="band" id="filesec">
+<section class="band v-check" id="filesec">
   <div class="wrap">
     <h2>الملفات</h2>
     <div class="grid" id="files"></div>
+  </div>
+</section>
+
+<section class="band v-project ptop">
+  <div class="wrap head">
+    <div class="ttl">
+      <h1>تحليل مشروع GitHub</h1>
+      <p>يقرأ المشروع كامل: ملفات الترجمة، الجداول المبنية، السكربتات، المانيفست والشرح. كل غلط يطلع بالملف والسطر ورابطه، ومعه برومت يرجّع الوكيل لمكان الغلط بالضبط.</p>
+    </div>
+    <div class="ctrl">
+      <div class="btns">
+        <button class="pri" id="pzip" type="button">حلّل مشروع ثاني (ZIP)</button>
+        <input type="file" id="pin" accept=".zip" hidden>
+      </div>
+      <label class="small mut" for="prepo">اسم المشروع في GitHub (للروابط)<input id="prepo" type="text" dir="ltr" placeholder="owner/repo" autocomplete="off" spellcheck="false"></label>
+    </div>
+  </div>
+  <div class="wrap below">
+    <details class="help"><summary>كيف أحلّل مشروع ثاني؟</summary><p class="small mut">افتح المشروع في GitHub ← زر Code ← Download ZIP، وارفع الملف هنا أو اسحبه للصفحة. المتصفح ما يسمح للصفحة تقرأ GitHub مباشرة، فالتحليل يصير على الـZIP داخل متصفحك وما ينرفع لأي مكان.</p></details>
+  </div>
+</section>
+<section class="band verdict v-project" id="pverdict" data-v="empty">
+  <div class="wrap">
+    <div>
+      <div class="vh" id="pvh">يحمّل التحليل…</div>
+      <p class="vs" id="pvs"></p>
+      <p class="vmeta" id="pvm"></p>
+    </div>
+    <div class="counts" id="pvc"></div>
+  </div>
+</section>
+<section class="band v-project">
+  <div class="wrap pgrid">
+    <div>
+      <h2>المشاكل بالملف والسطر</h2>
+      <div class="pfilter" id="pf" role="group" aria-label="فلتر"></div>
+      <ul class="items" id="plist"></ul>
+    </div>
+    <aside class="pside">
+      <div class="see">
+        <h3>برومت شامل</h3>
+        <p class="small mut">كل المشاكل بالترتيب، الأخطر أول، ويطلب خطة إصلاح قبل أي تعديل.</p>
+        <pre dir="rtl" id="pall"></pre>
+        <button type="button" data-pcopy="pall">انسخ البرومت</button>
+      </div>
+      <div class="see">
+        <h3>بلاغ لصاحب المشروع</h3>
+        <p class="small mut">نص جاهز تفتح فيه Issue في GitHub: كل بند فيه رابط السطر.</p>
+        <pre dir="rtl" id="pissue"></pre>
+        <button type="button" data-pcopy="pissue">انسخ البلاغ</button>
+        <a id="pnew" class="link" href="#" target="_blank" rel="noopener">افتح صفحة Issue جديدة</a>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<section class="band v-steps">
+  <div class="wrap">
+    <h1>خطوات التعريب</h1>
+    <p class="lead">من أول فحص لين صورة الشاشة. كل خطوة لها برومت جاهز تعطيه للوكيل (Claude أو ميوز)، ولا تنتقل للي بعدها قبل ما تتحقق.</p>
+    <ol class="steps" id="steps"></ol>
   </div>
 </section>
 
@@ -282,7 +374,9 @@ td.ar{font-size:16px}
 <script src="js/loader.js"></script>
 <script src="js/fixes.js"></script>
 <script src="js/analyze.js"></script>
+<script src="js/project.js"></script>
 <script src="js/emulator.js"></script>
 <script src="js/app.js"></script>
+<script src="js/projectui.js"></script>
 </body>
 </html>

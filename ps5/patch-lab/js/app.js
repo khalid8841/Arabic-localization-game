@@ -335,7 +335,7 @@
   window.addEventListener('dragenter', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragDepth++; document.body.classList.add('dragging'); } });
   window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove('dragging'); });
   window.addEventListener('dragover', (e) => e.preventDefault());
-  window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); if (e.dataTransfer && e.dataTransfer.files.length) addFiles(e.dataTransfer.files, 'patched'); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging'); if (e.dataTransfer && e.dataTransfer.files.length) { if (document.body.dataset.view === 'project') PL.projectUI.load(e.dataTransfer.files[0]); else if (document.body.dataset.view === 'check') addFiles(e.dataTransfer.files, 'patched'); } });
 
   document.addEventListener('click', (e) => {
     const t = e.target.closest('button,tr[data-row]');
