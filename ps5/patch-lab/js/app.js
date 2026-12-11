@@ -370,7 +370,7 @@
     reanalyze();
   }
 
-  if (window.matchMedia('(min-width: 821px)').matches) document.querySelector('.help').open = true;
+  if (window.matchMedia('(min-width: 821px)').matches) for (const d of document.querySelectorAll('.help')) d.open = true;
   const ro = new ResizeObserver(() => emu.resize());
   ro.observe($('screen'));
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => emu.draw());

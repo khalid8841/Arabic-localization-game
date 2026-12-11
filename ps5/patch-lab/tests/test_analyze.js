@@ -1,7 +1,7 @@
 // node tests/test_analyze.js — runs the whole pipeline (loader + analysis) on the Over the Hill payload
 // from the repo and on small synthetic cases; checks the verdicts and the key findings.
 const fs = require('fs'); const path = require('path'); const zlib = require('zlib');
-for (const f of ['data.js', 'bytes.js', 'compress.js', 'hash.js', 'font.js', 'arabic.js', 'formats.js', 'unity.js', 'loader.js', 'analyze.js']) require(path.join(__dirname, '..', 'js', f));
+for (const f of ['data.js', 'bytes.js', 'compress.js', 'hash.js', 'font.js', 'arabic.js', 'formats.js', 'atlas.js', 'unity.js', 'loader.js', 'analyze.js']) require(path.join(__dirname, '..', 'js', f));
 const PL = globalThis.PL;
 PL.hooks = { gunzip: (u8) => new Uint8Array(zlib.gunzipSync(u8)), inflateRaw: (u8) => new Uint8Array(zlib.inflateRawSync(u8)) };
 let ok = 0, bad = 0;

@@ -131,7 +131,7 @@
       if (r.kind === 'font') fromTtf(r.font ? r.font.full || r.name : r.name, r.ttf, r.side, r.name, null, 'file');
       if (r.scan) {
         for (const f of r.scan.fonts) fromTtf(f.name, f.ttf, r.side, r.name + ' › ' + f.file, f.pathId, 'unity');
-        for (const t of r.scan.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + t.file, group: r.id + ':' + t.file, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: t.source ? t.source.fileId : null, fallbacks: t.fallbacks.map((x) => String(x.pathId)), family: t.family || '' });
+        for (const t of r.scan.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + t.file, group: r.id + ':' + t.file, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: t.source ? t.source.fileId : null, fallbacks: t.fallbacks.map((x) => String(x.pathId)), family: t.family || '', atlas: t.atlas || null, rects: t.rects || null });
       }
       if (r.payload) {
         for (const g of r.payload.groups) {
@@ -177,6 +177,51 @@
   }
 
   /* ---------- report ---------- */
+  /* SDF atlas of TMP assets: the edge is alpha 128; PS5 reads atlases SW_4K_S tiled */
+  const atlasMemo = new WeakMap();
+  function atlasOf(f) {
+    const t = f.atlas;
+    if (!t || !t.pixels || !PL.atlas) return null;
+    if (!atlasMemo.has(t)) atlasMemo.set(t, PL.atlas.analyzeAtlas(t.pixels, t.w, t.h, f.rects));
+    return atlasMemo.get(t);
+  }
+  const LAYOUT = { tiled: 'مبلّط SW_4K_S', linear: 'خطي', unknown: 'غير محسوم' };
+  function storage(t) { return (t.stream ? 'مبثوث في ' + t.stream.path.split('/').pop() + ' عند ' + t.stream.offset : 'داخل الكائن (inline)') + '، pre=' + (t.pre === null ? '?' : t.pre ? 'True' : 'False'); }
+  function atlasChecks(tmps, oFonts, opts, item, hasArabicText) {
+    for (const f of tmps) {
+      const t = f.atlas;
+      if (!t || f.side !== 'patched') continue;
+      const arStatic = [...f.static].some((c) => (c >= 0x0621 && c <= 0x064A) || (c >= 0xFE70 && c <= 0xFEFC));
+      if (!arStatic) continue;
+      const o = oFonts.find((x) => x.kind === 'tmp' && x.name === f.name && x.atlas);
+      const ot = o ? o.atlas : null;
+      if (t.format !== 1) { item('fonts', 'info', 'أطلس «' + f.name + '» صيغته ' + t.format + ' مو Alpha8', 'فحص ألفا SDF يشتغل على Alpha8 بس.'); continue; }
+      if (!t.pixels) { item('fonts', 'warn', 'ما قدرت أقرأ أطلس «' + f.name + '»', (t.error || 'بدون بيانات') + '. ارفع الحزمة كاملة (مع ملف .resS إذا كان منفصل) عشان أفحص الأطلس.', { code: 'atlas-unread' }); continue; }
+      const a = atlasOf(f), oa = o ? atlasOf(o) : null;
+      const vs = oa ? ' (الأصلي: max ' + oa.linear.max + '، فوق 128 ' + oa.linear.pctGt128 + '%)' : '';
+      if (a.linear.max < 128) item('fonts', 'fail', 'أطلس «' + f.name + '» ما يوصل حافة SDF', 'أعلى ألفا ' + a.linear.max + ' وحافة الحرف في شيدر TMP عند 128: الحروف ما بتنرسم أبدًا' + vs + '.', { code: 'atlas-dim' });
+      else item('fonts', 'info', 'ألفا أطلس «' + f.name + '»', 'max ' + a.linear.max + '، المتوسط ' + a.linear.mean + '، فوق 128 ' + a.linear.pctGt128 + '%' + (a.inside ? '، ' + a.inside.share + '% من البكسلات الساطعة داخل مستطيلات الحروف' : '') + vs + '.', { code: 'atlas-alpha' });
+      const oLayout = oa ? oa.layout : null;
+      if (opts.target === 'PS5' && a.layout === 'linear') {
+        const sure = oLayout === 'tiled';
+        item('fonts', sure ? 'fail' : 'warn', 'أطلس «' + f.name + '» خطي والسوني يقرأ مبلّط', 'الحروف بتطلع مشوّشة مبعثرة (نفس Silksong v9). بلّط الأطلس SW_4K_S مثل الأصل. ' + a.why + (sure ? '. الأصلي مبلّط.' : '.'), { code: 'atlas-linear' });
+      } else if (opts.target !== 'PS5' && a.layout === 'tiled') {
+        item('fonts', 'warn', 'أطلس «' + f.name + '» مبلّط PS5', 'نسخة PC تقرأ الأطلس خطي: بيطلع مشوّش هناك.', { code: 'atlas-tiled' });
+      } else if (a.layout !== 'unknown') item('fonts', 'ok', 'ترتيب أطلس «' + f.name + '»: ' + LAYOUT[a.layout], a.why + (oLayout ? '. الأصلي: ' + LAYOUT[oLayout] : ''));
+      if (ot) {
+        const d = [];
+        if (!!t.stream !== !!ot.stream) d.push('التخزين: ' + storage(ot) + ' ← ' + storage(t));
+        else if (t.pre !== ot.pre) d.push('m_IsPreProcessed: ' + ot.pre + ' ← ' + t.pre);
+        if (t.w !== ot.w || t.h !== ot.h) d.push('المقاس: ' + ot.w + '×' + ot.h + ' ← ' + t.w + '×' + t.h);
+        if (t.mips !== ot.mips) d.push('MipCount: ' + ot.mips + ' ← ' + t.mips);
+        if (d.length) item('fonts', 'warn', 'صيغة أطلس «' + f.name + '» اختلفت عن الأصل', d.join('؛ ') + '. قاعدتك: صيغة الأصل ما تتغير، غيّر البكسلات بس.', { code: 'atlas-format' });
+      }
+    }
+    if (hasArabicText && tmps.some((f) => f.side === 'patched' && f.mode === 0 && f.hasArabic)) {
+      item('fonts', 'info', 'إذا طلعت مربعات متساوية بالشاشة', 'مربعات بنفس المقاس لكل حرف = TMP ما لقى الحرف في الخط ولا بدائله فرسم رمز الحرف المفقود، والأطلس ما له دخل. حروف مشوّشة بأحجام مختلفة = الأطلس أو تبليطه. فراغ = ألفا أو الأطلس ما ارتفع.', { code: 'boxes-guide' });
+    }
+  }
+
   function analyze(recs, opts) {
     opts = Object.assign({ target: 'PS5', profile: 'auto' }, opts || {});
     const patched = recs.filter((r) => r.side === 'patched');
@@ -283,6 +328,7 @@
         if (arTtf.length && !arTtf.some((f) => f.gsub.includes('arab'))) item('fonts', 'fail', 'الخطوط العربية بدون قواعد ربط (GSUB)', 'المحرك يشكّل بالاعتماد على قواعد الخط: بدونها الحروف بتطلع منفصلة.', { fonts: arTtf.map((f) => f.name) });
       }
       if (tmps.some((t) => t.method !== 'typetree')) item('fonts', 'info', 'قراءة خطوط TextMeshPro تقريبية', 'الملفات بدون TypeTree، فقرأت جداول الحروف والخط المصدر والبدائل بالتخمين المنظم. إذا شي معلّم «تقريبي» تأكد منه بالشاشة.');
+      atlasChecks(tmps, oFonts, opts, item, needAr.length > 0);
       if (!pFonts.length && oFonts.length) item('fonts', 'info', 'الحكم على الخطوط من الملفات الأصلية', 'ما فيه خطوط مرقّعة، فاعتمدت خطوط اللعبة الأصلية اللي رفعتها.');
     }
 

@@ -242,11 +242,12 @@
     for (const r of recs) {
       if (!r.sfs.length) continue;
       if (r.scan && r.scanReg === registry.size) continue;
-      const merged = { fonts: [], tmpFonts: [], stringTables: [], sharedTables: [], locales: [], i2: [], textAssets: [], arabicStrings: [], errors: [] };
+      const merged = { fonts: [], tmpFonts: [], stringTables: [], sharedTables: [], locales: [], i2: [], textAssets: [], arabicStrings: [], textures: [], errors: [] };
+      const stream = (bn) => { const x = recs.find((y) => y.side === r.side && y.src && y.name.split(/[\\/]/).pop() === bn); return x ? x.src : null; };
       for (const sf of r.sfs) {
         if (progress) progress('أفحص كائنات ' + r.name, 0);
-        const res = await PL.unity.scan(sf, registry, (d, n) => progress && progress('أفحص كائنات ' + r.name + ' (' + d + '/' + n + ')', 0));
-        for (const k in merged) merged[k].push(...res[k]);
+        const res = await PL.unity.scan(sf, registry, (d, n) => progress && progress('أفحص كائنات ' + r.name + ' (' + d + '/' + n + ')', 0), { stream });
+        for (const k in merged) merged[k].push(...(res[k] || []));
       }
       r.scan = merged;
       r.scanReg = registry.size;

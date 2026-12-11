@@ -460,7 +460,7 @@
     else if (v && typeof v === 'object' && !(v instanceof Uint8Array)) { for (const k in v) collectArabic(v[k], path ? path + '.' + k : k, out, depth + 1); }
   }
 
-  async function scan(sf, registry, progress) {
+  async function scan(sf, registry, progress, opts) {
     const res = { fonts: [], tmpFonts: [], stringTables: [], sharedTables: [], locales: [], i2: [], textAssets: [], arabicStrings: [], errors: [] };
     const want = sf.objects.filter((o) => o.classId === 128 || o.classId === 114 || o.classId === 49);
     const fontIds = new Set(sf.objects.filter((o) => o.classId === 128).map((o) => o.pathId.toString()));
@@ -504,6 +504,8 @@
               source: pptr(t.m_SourceFontFile), fallbacks: fb,
               family: (t.m_FaceInfo && t.m_FaceInfo.m_FamilyName) || (t.m_fontInfo && t.m_fontInfo.Name) || '',
               multiAtlas: t.m_IsMultiAtlasTexturesEnabled,
+              atlasRefs: (t.m_AtlasTextures || (t.atlas ? [t.atlas] : [])).map(pptr).filter(Boolean),
+              rects: glyphRects(t),
             });
           } else if (t.m_TableData && t.m_LocaleId) {
             res.stringTables.push({ name, pathId: pid, file: sf.name, locale: t.m_LocaleId.m_Code || '', shared: pptr(t.m_SharedData), entries: t.m_TableData.map((e) => ({ id: String(e.m_Id), text: typeof e.m_Localized === 'string' ? e.m_Localized : '' })) });
@@ -532,9 +534,74 @@
         }
       }
     }
+    await readAtlases(sf, registry, res, opts);
     const tmpIds = new Set(res.tmpFonts.map((t) => t.pathId));
     for (const t of res.tmpFonts) if (t.method !== 'typetree') t.fallbacks = t.fallbacks.filter((f) => tmpIds.has(f.pathId.toString()));
     return res;
+  }
+
+  /* glyph rectangles of a TMP asset, in texture rows (row 0 = bottom) */
+  function glyphRects(t) {
+    const out = [];
+    if (Array.isArray(t.m_GlyphTable)) {
+      for (const g of t.m_GlyphTable) { const r = g.m_GlyphRect; if (r && r.m_Width > 0 && r.m_Height > 0) out.push({ x: r.m_X, y: r.m_Y, w: r.m_Width, h: r.m_Height }); if (out.length >= 4000) break; }
+    } else if (Array.isArray(t.m_glyphInfoList)) {
+      const H = (t.m_fontInfo && t.m_fontInfo.AtlasHeight) || 0;
+      for (const g of t.m_glyphInfoList) { if (g.width > 0 && g.height > 0) out.push({ x: Math.round(g.x), y: H ? Math.round(H - g.y - g.height) : Math.round(g.y), w: Math.round(g.width), h: Math.round(g.height) }); if (out.length >= 4000) break; }
+    }
+    return out;
+  }
+
+  /* where a texture's streamed data lives: a .resS node of the same bundle, or a loose file the loader knows */
+  function streamSource(sf, path, opts) {
+    const bn = String(path || '').split('/').pop();
+    if (!bn) return null;
+    const b = sf.src && sf.src.bundle;
+    if (b) { const node = b.nodes.find((n) => n.path === bn || n.path.split('/').pop() === bn); if (node) return nodeSource(b, node); }
+    return opts && opts.stream ? opts.stream(bn) : null;
+  }
+
+  /* read the Texture2D atlases the TMP assets point to (same file only), with their pixels when Alpha8 */
+  async function readAtlases(sf, registry, res, opts) {
+    res.textures = res.textures || [];
+    const want = new Set();
+    for (const t of res.tmpFonts) for (const a of t.atlasRefs || []) if (a.fileId === 0) want.add(a.pathId.toString());
+    if (!want.size) return;
+    for (const o of sf.objects) {
+      const pid = o.pathId.toString();
+      if (o.classId !== 28 || !want.has(pid)) continue;
+      const tree = treeFor(o, registry);
+      if (!tree || o.byteSize > 80 * 1048576) continue;
+      let t;
+      try { t = readTree(sf, o, await objectBytes(sf, o), tree); } catch (e) { res.errors.push('قراءة الأطلس ' + pid + ': ' + e.message); continue; }
+      const img = t['image data'] instanceof Uint8Array ? t['image data'] : new Uint8Array(0);
+      const sd = t.m_StreamData;
+      const info = {
+        name: t.m_Name || ('Texture2D ' + pid), pathId: pid, file: sf.name,
+        w: t.m_Width, h: t.m_Height, format: t.m_TextureFormat, mips: t.m_MipCount,
+        pre: t.m_IsPreProcessed === undefined ? null : !!t.m_IsPreProcessed,
+        readable: t.m_IsReadable === undefined ? null : !!t.m_IsReadable,
+        inline: img.length, stream: sd && Number(sd.size) ? { offset: Number(sd.offset), size: Number(sd.size), path: sd.path || '' } : null,
+        pixels: null, error: null,
+      };
+      if (info.format === 1 && info.w > 0 && info.h > 0) {
+        const need = info.w * info.h;
+        try {
+          if (img.length >= need) info.pixels = img.subarray(0, need);
+          else if (info.stream) {
+            const src = streamSource(sf, info.stream.path, opts);
+            if (!src) info.error = 'ملف البيانات ' + info.stream.path.split('/').pop() + ' مو مرفوع';
+            else if (info.stream.offset + need > src.size) info.error = 'موضع البيانات برا حدود ' + src.name;
+            else info.pixels = (await src.read(info.stream.offset, need)).slice();
+          } else info.error = 'الأطلس بدون بيانات';
+        } catch (e) { info.error = e.message; }
+      }
+      res.textures.push(info);
+    }
+    for (const t of res.tmpFonts) {
+      const a = (t.atlasRefs || []).find((x) => x.fileId === 0);
+      t.atlas = a ? res.textures.find((x) => x.pathId === a.pathId.toString()) || null : null;
+    }
   }
 
   /* raw object scan for patch payloads (font_objects_patch.json.gz): base64 objects without types */
@@ -627,5 +694,5 @@
     return { diffs: d, blocksA: a.blocks.length, blocksB: b.blocks.length, avgA: avg(a), avgB: avg(b) };
   }
 
-  PL.unity = { findFontRef, tmpHeuristic, scanRawGroup, sniff, openBundle, openSerialized, nodeSource, scan, scanRawObject, registerTypes, compareSerialized, compareBundles, className, platformName, findSfnt, scanTmpChars, objectBytes, readTree, treeFor };
+  PL.unity = { glyphRects, readAtlases, streamSource, findFontRef, tmpHeuristic, scanRawGroup, sniff, openBundle, openSerialized, nodeSource, scan, scanRawObject, registerTypes, compareSerialized, compareBundles, className, platformName, findSfnt, scanTmpChars, objectBytes, readTree, treeFor };
 })(globalThis.PL = globalThis.PL || {});
