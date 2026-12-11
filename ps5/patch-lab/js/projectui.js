@@ -23,9 +23,9 @@
   async function loadDefault() {
     P.loaded = true;
     try {
-      const r = await fetch(DEFAULT.file);
-      if (!r.ok) throw new Error(r.status);
-      P.rep = await r.json();
+      const inl = document.getElementById('pdata');
+      if (inl) P.rep = JSON.parse(inl.textContent);
+      else { const r = await fetch(DEFAULT.file); if (!r.ok) throw new Error(r.status); P.rep = await r.json(); }
       $('prepo').value = P.rep.meta.repo || DEFAULT.repo;
       render();
     } catch (e) {
