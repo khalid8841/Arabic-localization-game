@@ -131,6 +131,9 @@ const text = (name, s) => ({ name, u8: new TextEncoder().encode(s) });
     check(Object.values(F.CODE_SYMPTOM).every((v) => F.SYMPTOMS[v]), 'all symptom ids valid');
     for (const code of Object.keys(F.CODE_SYMPTOM)) check(typeof F.ASK[code] === 'function' || ['atlas-unread'].includes(code), 'ask for ' + code);
   }
+  /* "100% game" is prose, not a printf token */
+  check(PL.arabic.tokenDiff('Achieve 100% game completion', 'أكمل اللعبة 100%').missing.length === 0, 'percent before a word is not a token');
+  check(PL.arabic.tokenDiff('Score: %d', 'النتيجة').missing.join() === '%d', 'printf %d still a token');
   console.log(`analyze: ${ok} ok, ${bad} failed`);
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('CRASH', e); process.exit(1); });

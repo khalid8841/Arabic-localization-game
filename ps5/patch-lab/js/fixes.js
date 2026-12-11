@@ -19,7 +19,7 @@
   /* code -> symptom; codes not listed get no symptom (informational or ok items) */
   const CODE_SYMPTOM = {
     'noarabic': 'blank', 'tmp-noarabic': 'blank', 'tmp-some': 'blank', 'atlas-dim': 'blank', 'empty': 'blank', 'nofonts': 'blank',
-    'missing': 'boxes', 'missing-other': 'boxes', 'static-miss': 'boxes', 'dyn-nosrc': 'boxes', 'control': 'boxes', 'boxes-guide': 'boxes',
+    'missing': 'boxes', 'fallback-only': 'boxes', 'fallback-unresolved': 'boxes', 'indirect': 'boxes', 'missing-other': 'boxes', 'static-miss': 'boxes', 'dyn-nosrc': 'boxes', 'control': 'boxes', 'boxes-guide': 'boxes',
     'atlas-linear': 'garbled', 'atlas-tiled': 'garbled', 'atlas-format': 'garbled', 'atlas-unread': 'garbled',
     'shape': 'broken', 'shape-soft': 'broken', 'profile': 'broken', 'harakat': 'broken', 'long-line': 'broken', 'gsub': 'broken',
     'mojibake': 'mojibake',
@@ -50,6 +50,18 @@
       '3) إذا خط عادي (TTF): تأكد إن الحروف وأشكالها (FE70–FEFF إذا المحرك ما يشكّل) موجودة في بيانات الخط.',
     ],
     'static-miss': (it) => ASK.missing(it),
+    'fallback-only': (it) => [
+      'الخطوط: ' + names(it) + '. حروفها العربية توصل بس عن طريق خط بديل (Fallback).',
+      '1) حدّد بالدليل أي واحد منها ترسم فيه الشاشة اللي فيها المربعات (النص ← الخط ← الـMaterial ← الأطلس). ابدأ بخط واحد بس.',
+      '2) ادمج الحروف العربية داخل جدول وأطلس ذاك الخط نفسه (طريقة Silksong v20)، ولا تعتمد على الـFallback، ولا تحوّل الخط Dynamic:',
+      '- وسّع الأطلس (مثلًا 1024 إلى 2048 عرضًا): النصف الأيسر الأصلي، والأيمن حروف العربي.',
+      '- الحروف الجديدة: x + العرض القديم، وy بنفس اتجاه الأصل (قسه على أطلسات الأصل).',
+      '- على PS5 الأطلس مبلّط SW_4K_S. حدّث جدول الحروف وCharacterCount وAtlasWidth وأبعاد Texture2D و_TextureWidth في الـMaterial.',
+      '- أضف بيانات الأطلس الجديدة آخر ملف resS، وطابق حجم الحزمة في الكتالوج.',
+      '3) تحقق: تغيّرت 3 كائنات بس (الخط، الأطلس، الـMaterial)، وتطابق الحروف مع الأطلس 100%. بعدها خالد يركّب ويصوّر.',
+    ],
+    'fallback-unresolved': (it) => ['الخط ' + names(it) + ' يشير لخط بديل في ملف ثاني ما انرفع، أو ما انحل مرجعه.', 'ارفع الملف المرتبط (حسب FileID في قائمة الملفات الخارجية)، وتحقق إن البديل فعلًا فيه الحروف. وتذكّر: على PS5 لا تعتمد على البديل للعربي، ادمج الحروف في الخط نفسه.'],
+    'indirect': (it) => ['الحروف توصل لهالخط عن طريق خطه المصدر أو خط بديل، مو من جدوله.', 'صوّر الشاشة اللي تستخدمه. إذا طلعت مربعات: ادمج الحروف في جدول وأطلس الخط نفسه (Silksong v20).'],
     'missing-other': (it) => [
       'رموز ناقصة: ' + cps(it.chars),
       'خيّر بين حلّين وقل لي أيهم أسلم: استبدال الرمز في الترجمة برمز موجود في الخط (مثل « » إلى " ")، أو دمجه في جدول وأطلس الخط نفسه.',
