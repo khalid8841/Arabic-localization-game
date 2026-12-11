@@ -320,12 +320,12 @@
       for (const t of tmps) {
         if (!t.hasArabic || (t.mode === 1 || t.mode === 2)) continue;
         const miss = needAr.filter((c) => !t.cover.has(c));
-        if (miss.length && t.mode === 0) item('fonts', 'warn', 'الخط «' + t.name + '» ثابت وناقص ' + miss.length + ' حرف', 'خط TMP ثابت (Static): الحروف اللي مو في جدوله ما تنضاف وقت اللعب.', { chars: miss });
+        if (miss.length && t.mode === 0) item('fonts', 'warn', 'الخط «' + t.name + '» ثابت وناقص ' + miss.length + ' حرف', 'خط TMP ثابت (Static): الحروف اللي مو في جدوله ما تنضاف وقت اللعب.', { code: 'static-miss', chars: miss });
       }
-      for (const t of tmps) if ((t.mode === 1 || t.mode === 2) && t.sourceFont && !t.sourceFont.ttf) item('fonts', 'warn', 'الخط «' + t.name + '» ديناميكي بس خطه المصدر بدون بيانات', 'ما يقدر يولّد حروف جديدة وقت اللعب.');
+      for (const t of tmps) if ((t.mode === 1 || t.mode === 2) && t.sourceFont && !t.sourceFont.ttf) item('fonts', 'warn', 'الخط «' + t.name + '» ديناميكي بس خطه المصدر بدون بيانات', 'ما يقدر يولّد حروف جديدة وقت اللعب.', { code: 'dyn-nosrc' });
       if (profile === 'shaping') {
         const arTtf = active.filter((f) => f.kind === 'ttf' && f.hasArabic);
-        if (arTtf.length && !arTtf.some((f) => f.gsub.includes('arab'))) item('fonts', 'fail', 'الخطوط العربية بدون قواعد ربط (GSUB)', 'المحرك يشكّل بالاعتماد على قواعد الخط: بدونها الحروف بتطلع منفصلة.', { fonts: arTtf.map((f) => f.name) });
+        if (arTtf.length && !arTtf.some((f) => f.gsub.includes('arab'))) item('fonts', 'fail', 'الخطوط العربية بدون قواعد ربط (GSUB)', 'المحرك يشكّل بالاعتماد على قواعد الخط: بدونها الحروف بتطلع منفصلة.', { code: 'gsub', fonts: arTtf.map((f) => f.name) });
       }
       if (tmps.some((t) => t.method !== 'typetree')) item('fonts', 'info', 'قراءة خطوط TextMeshPro تقريبية', 'الملفات بدون TypeTree، فقرأت جداول الحروف والخط المصدر والبدائل بالتخمين المنظم. إذا شي معلّم «تقريبي» تأكد منه بالشاشة.');
       atlasChecks(tmps, oFonts, opts, item, needAr.length > 0);
@@ -343,7 +343,7 @@
       } else if (sfAll.length) item('files', 'ok', 'كل ملفات Unity مبنية لـPS5', sfAll.length + ' ملف كائنات');
       for (const r of patched) if (r.payload && r.payload.files) {
         const paths = Object.values(r.payload.files).map((f) => f.rel_path || '').filter((p) => /StandaloneWindows|_Data\\|\.exe/i.test(p));
-        if (paths.length) item('files', 'fail', 'رقعة «' + r.name + '» مكتوبة لنسخة PC', 'المسارات فيها ' + (paths[0].match(/StandaloneWindows64|StandaloneWindows|_Data/) || ['PC'])[0] + ': أرقام الكائنات (PathID) غالبًا مختلفة في نسخة PS5.', { list: paths.slice(0, 4) });
+        if (paths.length) item('files', 'fail', 'رقعة «' + r.name + '» مكتوبة لنسخة PC', 'المسارات فيها ' + (paths[0].match(/StandaloneWindows64|StandaloneWindows|_Data/) || ['PC'])[0] + ': أرقام الكائنات (PathID) غالبًا مختلفة في نسخة PS5.', { code: 'pc-payload', list: paths.slice(0, 4) });
       }
     }
     const vers = [...new Set(sfAll.map((x) => x.sf.unityVersion))];
@@ -362,13 +362,13 @@
         if (c.bundle) for (const d of c.bundle.diffs) item('files', d.severe ? 'fail' : 'warn', 'تغيّر ' + d.label + ' في «' + r.name + '»', 'الأصلي: ' + d.from + ' ← المرقّع: ' + d.to + '. قاعدتك: صيغة الأصل ما تتغير.', { code: 'bundle-diff' });
         for (const s of c.serialized) {
           for (const h of s.header) item('files', 'fail', 'تغيّر ' + h.label + ' في «' + s.name + '»', 'الأصلي: ' + h.from + ' ← المرقّع: ' + h.to, { code: 'header-diff' });
-          if (s.removed.length) item('files', 'fail', s.removed.length + ' كائن انحذف من «' + s.name + '»', 'اللعبة بتدور عليه وما بتلقاه.', { list: s.removed.slice(0, 8).map((o) => o.cls + ' #' + o.pathId) });
+          if (s.removed.length) item('files', 'fail', s.removed.length + ' كائن انحذف من «' + s.name + '»', 'اللعبة بتدور عليه وما بتلقاه.', { code: 'removed', list: s.removed.slice(0, 8).map((o) => o.cls + ' #' + o.pathId) });
           const tc = s.changed.filter((o) => o.typeChanged);
-          if (tc.length) item('files', 'fail', tc.length + ' كائن تغيّر نوعه في «' + s.name + '»', '', { list: tc.slice(0, 8).map((o) => o.cls + ' #' + o.pathId) });
+          if (tc.length) item('files', 'fail', tc.length + ' كائن تغيّر نوعه في «' + s.name + '»', '', { code: 'type-changed', list: tc.slice(0, 8).map((o) => o.cls + ' #' + o.pathId) });
           if (s.added.length) item('files', 'info', s.added.length + ' كائن جديد في «' + s.name + '»', 'إضافة كائنات مقبولة إذا كانت مقصودة (مثل جدول عربي جديد).');
           const okCls = new Set(['MonoBehaviour', 'Font', 'TextAsset', 'Texture2D', 'Material', 'Sprite']);
           const odd = s.changed.filter((o) => !o.typeChanged && !okCls.has(o.cls));
-          if (odd.length) item('files', 'warn', odd.length + ' كائن غير متوقع تغيّر في «' + s.name + '»', 'التعريب عادة يغيّر نصوص وخطوط بس.', { list: odd.slice(0, 8).map((o) => o.cls + ' #' + o.pathId) });
+          if (odd.length) item('files', 'warn', odd.length + ' كائن غير متوقع تغيّر في «' + s.name + '»', 'التعريب عادة يغيّر نصوص وخطوط بس.', { code: 'odd-objects', list: odd.slice(0, 8).map((o) => o.cls + ' #' + o.pathId) });
           const n = s.changed.length + s.added.length + s.removed.length;
           if (!n) item('files', 'warn', 'ما تغيّر شي في «' + s.name + '»', 'الملف المرقّع نفس الأصلي بالضبط.');
           else if (!s.header.length && !s.removed.length && !tc.length) {
@@ -421,9 +421,9 @@
     const arLoc = facts.locales.filter((l) => isArabicCode(l.code));
     for (const l of arLoc) {
       if (l.name === 'العربية') item('rules', 'ok', 'لغة «العربية» موجودة في قائمة اللغات', l.code + ' في ' + l.file);
-      else item('rules', 'warn', 'اسم اللغة «' + l.name + '» مو «العربية»', 'قاعدتك: اسم خانة اللغة يكون «العربية».');
+      else item('rules', 'warn', 'اسم اللغة «' + l.name + '» مو «العربية»', 'قاعدتك: اسم خانة اللغة يكون «العربية».', { code: 'locale-name' });
     }
-    if (arTables.length && facts.locales.length && !arLoc.length) item('rules', 'warn', 'فيه جدول عربي بس ما فيه Locale عربي', 'اللعبة ما بتعرض العربية في قائمة اللغات. لازم كائن Locale بكود ar واسمه «العربية».');
+    if (arTables.length && facts.locales.length && !arLoc.length) item('rules', 'warn', 'فيه جدول عربي بس ما فيه Locale عربي', 'اللعبة ما بتعرض العربية في قائمة اللغات. لازم كائن Locale بكود ar واسمه «العربية».', { code: 'no-locale' });
     for (const x of facts.i2) if (!x.over) item('rules', x.language.name === 'العربية' ? 'ok' : 'info', 'لغة I2: «' + (x.language.name || x.language.code) + '»', x.language.name === 'العربية' ? '' : 'قاعدتك: سمّها «العربية».');
     if (arabicRows > 60) item('rules', 'info', 'هذي ترجمة كاملة (' + arabicRows + ' نص)', 'قاعدتك: إثبات عرض 30–60 نص على الشاشة قبل الكامل. إذا ما سويته، جرّب عيّنة أول.');
 
@@ -440,12 +440,13 @@
     const headline = verdict === 'fail' ? 'خربان: لا تركّبه' : verdict === 'warn' ? 'يحتاج تأكد قبل التركيب' : 'سليم حسب الفحص';
     const sub = verdict === 'fail' ? firstFail.title : verdict === 'warn' ? firstWarn.title : 'جرّبه على السوني وصوّر الشاشة: الحكم الأخير من الشاشة.';
     const SECTION_TITLES = { fonts: 'الخطوط', texts: 'النصوص', files: 'الملفات', rules: 'قواعدك' };
-    return {
+    const out = {
       verdict, headline, sub, counts, profile, profileWhy: prof.why, profileSure: prof.sure, target: opts.target,
       sections: ['fonts', 'texts', 'files', 'rules'].map((k) => ({ id: k, title: SECTION_TITLES[k], items: sections[k] })),
       rows, fonts, activeFonts: active, fontStats,
       stats: { rows: rows.length, arabicRows, states: stateCount, files: patched.length, originals: origs.length, tables: facts.unityTargets.length },
     };
+    return PL.fixes ? PL.fixes.attach(out, recs) : out;
   }
   function priority(it) {
     const order = ['noarabic', 'tmp-noarabic', 'platform', 'missing', 'shape', 'mojibake', 'hash', 'header-diff', 'bundle-diff'];
@@ -470,6 +471,7 @@
     L.push('الملفات: ' + files.filter((f) => f.side === 'patched').map((f) => f.name).join('، '));
     if (files.some((f) => f.side === 'original')) L.push('الأصلية: ' + files.filter((f) => f.side === 'original').map((f) => f.name).join('، '));
     L.push('النصوص: ' + rep.stats.rows + ' (عربي ' + rep.stats.arabicRows + ')');
+    if (rep.expect && rep.expect.length) L.push('المتوقع بالشاشة: ' + rep.expect.map((e) => e.label).join('، '));
     for (const s of rep.sections) {
       if (!s.items.length) continue;
       L.push('', '[' + s.title + ']');

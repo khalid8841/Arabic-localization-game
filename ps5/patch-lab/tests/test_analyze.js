@@ -1,7 +1,7 @@
 // node tests/test_analyze.js — runs the whole pipeline (loader + analysis) on the Over the Hill payload
 // from the repo and on small synthetic cases; checks the verdicts and the key findings.
 const fs = require('fs'); const path = require('path'); const zlib = require('zlib');
-for (const f of ['data.js', 'bytes.js', 'compress.js', 'hash.js', 'font.js', 'arabic.js', 'formats.js', 'atlas.js', 'unity.js', 'loader.js', 'analyze.js']) require(path.join(__dirname, '..', 'js', f));
+for (const f of ['data.js', 'bytes.js', 'compress.js', 'hash.js', 'font.js', 'arabic.js', 'formats.js', 'atlas.js', 'unity.js', 'loader.js', 'fixes.js', 'analyze.js']) require(path.join(__dirname, '..', 'js', f));
 const PL = globalThis.PL;
 PL.hooks = { gunzip: (u8) => new Uint8Array(zlib.gunzipSync(u8)), inflateRaw: (u8) => new Uint8Array(zlib.inflateRawSync(u8)) };
 let ok = 0, bad = 0;
@@ -108,6 +108,29 @@ const text = (name, s) => ({ name, u8: new TextEncoder().encode(s) });
 
   /* 8. empty input */
   check(PL.analyze.analyze([], {}).verdict === 'empty', 'empty verdict');
+  /* fixes: symptom + prompt on every finding that needs one */
+  {
+    const F = PL.fixes;
+    const plat = item(rep, 'files', (i) => i.code === 'platform');
+    check(plat.symptom === 'crash' && /BuildTarget 44/.test(plat.prompt) && /\[القواعد\]/.test(plat.prompt), 'platform -> crash + prompt');
+    check(plat.prompt.includes('localization-string-tables-english(en)_assets_all.bundle'), 'prompt carries the file names');
+    check(item(rep, 'rules', (i) => i.code === 'over-en').symptom === 'english', 'over-en -> english');
+    check(rep.expect.length && rep.expect[0].id === 'crash', 'expected screen led by crash: ' + rep.expect.map((e) => e.id));
+    check(PL.analyze.toText(rep, recs).includes('المتوقع بالشاشة'), 'text report lists expected screen');
+    const noPrompt = rep.sections.flatMap((s) => s.items).filter((i) => (i.sev === 'fail') && !i.prompt);
+    check(!noPrompt.length, 'every fail has a prompt: ' + noPrompt.map((i) => i.title));
+    for (const k of Object.keys(F.SYMPTOMS)) {
+      const f = F.forScreen(k, null, []);
+      check(f.prompt.includes(F.SYMPTOMS[k].label) && f.prompt.length > 300, 'screen prompt ' + k);
+    }
+    const sb = F.forScreen('crash', rep, recs);
+    check(sb.related.some((i) => i.code === 'platform') && sb.prompt.includes('ابدأ منها'), 'screen prompt links findings');
+    const fake = { sections: [{ id: 'fonts', items: [{ sev: 'info', code: 'boxes-guide', title: 'x', detail: '' }, { sev: 'fail', code: 'missing', title: 'y', detail: '', chars: [0x0628] }] }], target: 'PS5' };
+    F.attach(fake, []);
+    check(/Fallback/.test(fake.sections[0].items[0].prompt) && /U\+0628/.test(fake.sections[0].items[1].prompt), 'boxes prompts mention merge + chars');
+    check(Object.values(F.CODE_SYMPTOM).every((v) => F.SYMPTOMS[v]), 'all symptom ids valid');
+    for (const code of Object.keys(F.CODE_SYMPTOM)) check(typeof F.ASK[code] === 'function' || ['atlas-unread'].includes(code), 'ask for ' + code);
+  }
   console.log(`analyze: ${ok} ok, ${bad} failed`);
   process.exit(bad ? 1 : 0);
 })().catch((e) => { console.error('CRASH', e); process.exit(1); });

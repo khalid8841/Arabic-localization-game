@@ -24,7 +24,7 @@
   const S = {
     recs: [], rep: null, sample: false, token: 0, running: false, again: false,
     opts: { target: store.get('target', 'PS5'), profile: store.get('profile', 'auto') },
-    filter: null, q: '', page: 0, sel: null, needAr: [], emuFonts: [], fontId: null, fontUser: false, allFonts: false,
+    see: null, filter: null, q: '', page: 0, sel: null, needAr: [], emuFonts: [], fontId: null, fontUser: false, allFonts: false,
   };
   const emu = new PL.Emulator($('screen'));
   emu.opts.align = store.get('align', 'right');
@@ -107,7 +107,7 @@
     const r = S.rep || PL.analyze.analyze([], S.opts);
     S.rep = r;
     S.needAr = r.rows ? [...PL.analyze.neededChars(r.rows.filter((x) => x.a && x.a.state !== 'none'), r.profile || 'ltr-raw')].filter(PL.arabic.isArabicCp) : [];
-    renderZones(); renderVerdict(r); renderFindings(r); renderFilter(r); renderTable(); renderFonts(r); renderFiles(); setupEmu(r);
+    renderZones(); renderVerdict(r); renderSee(r); renderFindings(r); renderFilter(r); renderTable(); renderFonts(r); renderFiles(); setupEmu(r);
   }
 
   function renderZones() {
@@ -125,6 +125,9 @@
     $('verdict').dataset.v = r.verdict;
     $('vh').textContent = r.headline;
     $('vs').textContent = r.sub || '';
+    const ex = r.expect || [];
+    $('vx').hidden = !ex.length;
+    $('vx').textContent = ex.length ? 'المتوقع بالشاشة: ' + ex.map((e) => e.label).join('، ') : '';
     const meta = [];
     if (r.profile) meta.push('المحرك: ' + PL.analyze.PROFILE_SHORT[r.profile] + (S.opts.profile === 'auto' ? ' (تلقائي)' : ''));
     if (r.stats && r.stats.rows) meta.push(r.stats.rows + ' نص، ' + r.stats.arabicRows + ' منها عربي');
@@ -154,10 +157,25 @@
         if (it.fonts) x.push(tags(it.fonts));
         if (it.examples) x.push('<span class="mut small">أمثلة:</span>' + tags(it.examples, 3));
         if (it.rowIds && it.code) x.push('<button type="button" class="link" data-show="' + esc(it.code) + '">اعرض النصوص (' + it.rowIds.length + ')</button>');
-        return '<li class="it" data-s="' + it.sev + '"><span class="ic" aria-hidden="true">' + ICON[it.sev] + '</span><span class="t">' + iso(it.title) + '</span>' +
-          (it.detail ? '<span class="d">' + iso(it.detail) + '</span>' : '') + (x.length ? '<span class="x">' + x.join('') + '</span>' : '') + '</li>';
+        const sym = it.symptom && it.sev !== 'ok' ? '<span class="sym">بالشاشة: ' + esc(PL.fixes.SYMPTOMS[it.symptom].label) + '</span>' : '';
+        const fix = it.prompt ? '<details class="fix"><summary>برومت الحل</summary><pre dir="rtl">' + esc(it.prompt) + '</pre><button type="button" data-copy="' + esc(it.code) + '">انسخ البرومت</button></details>' : '';
+        return '<li class="it" data-s="' + it.sev + '"><span class="ic" aria-hidden="true">' + ICON[it.sev] + '</span><span class="t">' + iso(it.title) + sym + '</span>' +
+          (it.detail ? '<span class="d">' + iso(it.detail) + '</span>' : '') + (x.length ? '<span class="x">' + x.join('') + '</span>' : '') + fix + '</li>';
       }).join('') + '</ul></div>';
     }).join('') || '<div class="empty-note">ما فيه ملاحظات.</div>';
+  }
+
+  /* what the person sees on the TV -> causes + prompt */
+  function renderSee(r) {
+    const ex = {};
+    for (const e of r.expect || []) ex[e.id] = e.fail + e.warn;
+    $('seeb').innerHTML = Object.entries(PL.fixes.SYMPTOMS).map(([k, v]) => '<button type="button" data-see="' + k + '" aria-pressed="' + (S.see === k) + '">' + esc(v.label) + (ex[k] ? '<b>' + ex[k] + '</b>' : '') + '</button>').join('');
+    if (!S.see) { $('seeo').innerHTML = ''; return; }
+    const f = PL.fixes.forScreen(S.see, r.verdict === 'empty' ? null : r, S.recs);
+    const v = PL.fixes.SYMPTOMS[S.see];
+    $('seeo').innerHTML = '<div class="seeo"><p class="small"><b>' + esc(v.label) + ':</b> ' + esc(v.see) + '. ' +
+      (f.related.length ? 'لقيت ' + f.related.length + ' سبب محتمل في ملفاتك (معلّمة تحت بـ«بالشاشة: ' + esc(v.label) + '»).' : (r.verdict === 'empty' ? 'ما رفعت ملفات: البرومت عام.' : 'ما لقيت سبب لهالشي في الملفات اللي رفعتها: البرومت يطلب فحص أوسع.')) +
+      '</p><pre dir="rtl">' + esc(f.prompt) + '</pre><button type="button" data-copy="__see">انسخ البرومت</button></div>';
   }
 
   /* strings table */
@@ -325,6 +343,8 @@
     if (t.dataset.rm) removeRec(t.dataset.rm);
     else if (t.id === 'bclear') { S.token++; S.recs = []; S.sample = false; S.sel = null; S.filter = null; S.fontUser = false; reanalyze(); }
     else if (t.id === 'bcopy') copyReport(t);
+    else if (t.dataset.see) { S.see = S.see === t.dataset.see ? null : t.dataset.see; renderSee(S.rep); }
+    else if (t.dataset.copy) copyText(t, t.parentElement.querySelector('pre').textContent);
     else if (t.id === 'ballf') { S.allFonts = true; renderFonts(S.rep); }
     else if (t.dataset.show) { S.filter = 'code:' + t.dataset.show; S.page = 0; renderFilter(S.rep); renderTable(); $('strings').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (t.dataset.pg) { S.page += +t.dataset.pg; renderTable(); $('strings').scrollIntoView({ block: 'start' }); }
@@ -349,8 +369,9 @@
   $('em').addEventListener('change', (e) => { store.set('missing', e.target.value); emu.set({ missing: e.target.value }); });
   $('ew').addEventListener('input', (e) => { store.set('width', +e.target.value); emu.set({ width: +e.target.value / 100 }); });
 
-  async function copyReport(btn) {
-    const txt = PL.analyze.toText(S.rep, S.recs);
+  function copyReport(btn) { return copyText(btn, PL.analyze.toText(S.rep, S.recs)); }
+  async function copyText(btn, txt) {
+    const was = btn.textContent;
     let ok = false;
     try { await navigator.clipboard.writeText(txt); ok = true; } catch (e) {
       const ta = document.createElement('textarea');
@@ -360,7 +381,7 @@
       ta.remove();
     }
     btn.textContent = ok ? 'انتسخ' : 'ما قدرت أنسخ';
-    setTimeout(() => { btn.textContent = 'انسخ التقرير'; }, 1800);
+    setTimeout(() => { btn.textContent = was; }, 1800);
   }
   async function hashRec(btn) {
     const r = S.recs.find((x) => x.id === btn.dataset.hash);
