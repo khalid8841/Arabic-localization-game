@@ -116,7 +116,7 @@ const text = (name, s) => ({ name, u8: new TextEncoder().encode(s) });
     check(plat.prompt.includes('localization-string-tables-english(en)_assets_all.bundle'), 'prompt carries the file names');
     check(item(rep, 'rules', (i) => i.code === 'over-en').symptom === 'english', 'over-en -> english');
     check(rep.expect.length && rep.expect[0].id === 'crash', 'expected screen led by crash: ' + rep.expect.map((e) => e.id));
-    check(PL.analyze.toText(rep, recs).includes('المتوقع بالشاشة'), 'text report lists expected screen');
+    check(PL.analyze.toText(rep, recs).includes('أعراض محتملة بالشاشة'), 'text report lists expected screen');
     const noPrompt = rep.sections.flatMap((s) => s.items).filter((i) => (i.sev === 'fail') && !i.prompt);
     check(!noPrompt.length, 'every fail has a prompt: ' + noPrompt.map((i) => i.title));
     for (const k of Object.keys(F.SYMPTOMS)) {

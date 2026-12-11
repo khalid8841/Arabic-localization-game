@@ -507,6 +507,9 @@
               multiAtlas: t.m_IsMultiAtlasTexturesEnabled,
               atlasRefs: (t.m_AtlasTextures || (t.atlas ? [t.atlas] : [])).map(pptr).filter(Boolean),
               rects: glyphRects(t),
+              materialRef: pptr(t.m_Material || t.material),
+              atlasWidth: t.m_AtlasWidth ?? t.m_fontInfo?.AtlasWidth,
+              atlasHeight: t.m_AtlasHeight ?? t.m_fontInfo?.AtlasHeight,
             });
           } else if (t.m_TableData && t.m_LocaleId) {
             res.stringTables.push({ name, pathId: pid, file: sf.name, locale: t.m_LocaleId.m_Code || '', shared: pptr(t.m_SharedData), entries: t.m_TableData.map((e) => ({ id: String(e.m_Id), text: typeof e.m_Localized === 'string' ? e.m_Localized : '' })) });
@@ -599,9 +602,23 @@
       }
       res.textures.push(info);
     }
+    const materialIds = new Set(res.tmpFonts.filter((t) => t.materialRef?.fileId === 0)
+      .map((t) => t.materialRef.pathId.toString()));
+    const materials = new Map();
+    for (const o of sf.objects) {
+      const id = o.pathId.toString();
+      if (o.classId !== 21 || !materialIds.has(id)) continue;
+      const tree = treeFor(o, registry);
+      if (!tree || o.byteSize > 1048576) continue;
+      try {
+        const saved = readTree(sf, o, await objectBytes(sf, o), tree).m_SavedProperties;
+        materials.set(id, new Map([...(saved?.m_Floats || []), ...(saved?.m_Ints || [])]));
+      } catch (e) { res.errors.push('قراءة خامة الخط ' + id + ': ' + e.message); }
+    }
     for (const t of res.tmpFonts) {
       const a = (t.atlasRefs || []).find((x) => x.fileId === 0);
       t.atlas = a ? res.textures.find((x) => x.pathId === a.pathId.toString()) || null : null;
+      t.material = t.materialRef?.fileId === 0 ? materials.get(t.materialRef.pathId.toString()) : null;
     }
   }
 

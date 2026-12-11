@@ -19,8 +19,8 @@
   /* code -> symptom; codes not listed get no symptom (informational or ok items) */
   const CODE_SYMPTOM = {
     'noarabic': 'blank', 'tmp-noarabic': 'blank', 'tmp-some': 'blank', 'atlas-dim': 'blank', 'empty': 'blank', 'nofonts': 'blank',
-    'missing': 'boxes', 'fallback-only': 'boxes', 'fallback-unresolved': 'boxes', 'indirect': 'boxes', 'missing-other': 'boxes', 'static-miss': 'boxes', 'dyn-nosrc': 'boxes', 'control': 'boxes', 'boxes-guide': 'boxes',
-    'atlas-linear': 'garbled', 'atlas-tiled': 'garbled', 'atlas-format': 'garbled', 'atlas-unread': 'garbled',
+    'missing': 'boxes', 'fallback-only': 'boxes', 'own-missing': 'boxes', 'fallback-unresolved': 'boxes', 'indirect': 'boxes', 'missing-other': 'boxes', 'static-miss': 'boxes', 'dyn-nosrc': 'boxes', 'control': 'boxes', 'boxes-guide': 'boxes',
+    'atlas-linear': 'garbled', 'atlas-y': 'garbled', 'atlas-dimensions': 'garbled', 'atlas-tiled': 'garbled', 'atlas-format': 'garbled', 'atlas-unread': 'garbled',
     'shape': 'broken', 'shape-soft': 'broken', 'profile': 'broken', 'harakat': 'broken', 'long-line': 'broken', 'gsub': 'broken',
     'mojibake': 'mojibake',
     'platform': 'crash', 'pc-payload': 'crash', 'uncompressed': 'crash', 'bundle-diff': 'crash', 'header-diff': 'crash', 'hash': 'crash', 'removed': 'crash', 'type-changed': 'crash', 'odd-objects': 'crash',
@@ -50,15 +50,22 @@
       '3) إذا خط عادي (TTF): تأكد إن الحروف وأشكالها (FE70–FEFF إذا المحرك ما يشكّل) موجودة في بيانات الخط.',
     ],
     'static-miss': (it) => ASK.missing(it),
+    'own-missing': (it) => [
+      'الخط « ' + names(it) + ' » فيه حروف النص كلها في جدوله إلا: ' + (it.chars || []).map((c) => String.fromCodePoint(c) + ' U+' + c.toString(16).toUpperCase()).join('، ') + '.',
+      '1) طلّع النصوص اللي فيها هالرموز (المفتاح والملف) وتأكد إنها تنعرض بهذا الخط.',
+      '2) الحل الأخف: بدّل الرمز في النص بحروفه العادية بنفس طريقة تشكيل باقي الملف (مثلًا ﷲ ← الله بأشكالها المشكّلة). تغيير نص بس، والخط ما يُلمس.',
+      '3) إذا لازم يبقى الرمز: أضف حرفه لجدول وأطلس نفس الخط بطريقة v20، وتحقق إن ما تغيّر غير الخط والأطلس والـMaterial.',
+      '4) تغيير واحد، وبعدها خالد يركّب ويصوّر الشاشة اللي فيها النص.',
+    ],
     'fallback-only': (it) => [
       'الخطوط: ' + names(it) + '. حروفها العربية توصل بس عن طريق خط بديل (Fallback).',
       '1) حدّد بالدليل أي واحد منها ترسم فيه الشاشة اللي فيها المربعات (النص ← الخط ← الـMaterial ← الأطلس). ابدأ بخط واحد بس.',
       '2) ادمج الحروف العربية داخل جدول وأطلس ذاك الخط نفسه (طريقة Silksong v20)، ولا تعتمد على الـFallback، ولا تحوّل الخط Dynamic:',
       '- وسّع الأطلس (مثلًا 1024 إلى 2048 عرضًا): النصف الأيسر الأصلي، والأيمن حروف العربي.',
       '- الحروف الجديدة: x + العرض القديم، وy بنفس اتجاه الأصل (قسه على أطلسات الأصل).',
-      '- على PS5 الأطلس مبلّط SW_4K_S. حدّث جدول الحروف وCharacterCount وAtlasWidth وأبعاد Texture2D و_TextureWidth في الـMaterial.',
+      '- طابق ترتيب تخزين الأطلس الأصلي (SW_4K_S في مثال Silksong). حدّث جدول الحروف، أبعاد أطلس الخط وTexture2D، و_TextureWidth و_TextureHeight في الـMaterial.',
       '- أضف بيانات الأطلس الجديدة آخر ملف resS، وطابق حجم الحزمة في الكتالوج.',
-      '3) تحقق: تغيّرت 3 كائنات بس (الخط، الأطلس، الـMaterial)، وتطابق الحروف مع الأطلس 100%. بعدها خالد يركّب ويصوّر.',
+      '3) قارن الكائنات قبل وبعد. في حالة v20 تغيّر الخط والأطلس والـMaterial. فسّر أي تغيير إضافي وتحقق من تطابق الحروف قبل تجربة نفس الشاشة.',
     ],
     'fallback-unresolved': (it) => ['الخط ' + names(it) + ' يشير لخط بديل في ملف ثاني ما انرفع، أو ما انحل مرجعه.', 'ارفع الملف المرتبط (حسب FileID في قائمة الملفات الخارجية)، وتحقق إن البديل فعلًا فيه الحروف. وتذكّر: على PS5 لا تعتمد على البديل للعربي، ادمج الحروف في الخط نفسه.'],
     'indirect': (it) => ['الحروف توصل لهالخط عن طريق خطه المصدر أو خط بديل، مو من جدوله.', 'صوّر الشاشة اللي تستخدمه. إذا طلعت مربعات: ادمج الحروف في جدول وأطلس الخط نفسه (Silksong v20).'],
@@ -72,7 +79,7 @@
       'الحل المثبت (Silksong v20): ادمج الحروف العربية داخل جدول وأطلس الخط اللي يستخدمه النص نفسه:',
       '- وسّع الأطلس (مثلًا 1024 إلى 2048 عرضًا): النصف الأيسر الأصلي، والأيمن العربي.',
       '- الحروف الجديدة: x + العرض القديم، وy بنفس اتجاه الأصل (قسه على أطلسات الأصل: في Silksong الصف = H − y − h).',
-      '- على PS5 الأطلس مبلّط SW_4K_S. حدّث جدول الحروف وCharacterCount وAtlasWidth وأبعاد Texture2D و_TextureWidth في الـMaterial.',
+      '- طابق ترتيب تخزين الأطلس الأصلي (SW_4K_S في مثال Silksong). حدّث جدول الحروف، أبعاد أطلس الخط وTexture2D، و_TextureWidth و_TextureHeight في الـMaterial.',
       '- أضف بيانات الأطلس الجديدة آخر ملف resS، وطابق حجم الحزمة في الكتالوج.',
     ],
     'dyn-nosrc': (it) => [
@@ -100,7 +107,9 @@
       'وتأكد بعد فك التبليط إن البكسلات الساطعة داخل مستطيلات الحروف 100%.',
     ],
     'atlas-tiled': () => ['الأطلس مبلّط PS5 ونسخة الكمبيوتر تقرأه خطي. فك التبليط للنسخة هذي.'],
-    'atlas-format': (it) => ['صيغة الأطلس اختلفت عن الأصل: ' + it.detail, 'رجّع الصيغة نفسها (التخزين، pre، المقاس إلا لو مقصود مع تحديث الجدول والـMaterial، MipCount) وغيّر البكسلات بس.'],
+    'atlas-format': (it) => ['خصائص الأطلس تختلف عن الأصل: ' + it.detail, 'حافظ على التكبير المقصود إذا تطابقت مستطيلات الحروف مع البكسلات وأبعاد الجدول والخامة. راجع التخزين وMipCount كلًا على حدة.'],
+    'atlas-dimensions': (it) => ['طابق أبعاد جدول الخط والخامة مع Texture2D الفعلي. ' + it.detail],
+    'atlas-y': () => ['قارن إحداثيات الحروف الجديدة وبكسلاتها بعد فك التبليط، واحفظ اتجاه Y المطابق للأصل. تحقق من التطابق بعد إعادة الحزم.'],
     'atlas-unread': () => ['ما انقرأ الأطلس. ارفع الحزمة كاملة مع ملف .resS حقها، وافحص الأطلس (الصيغة، الألفا، التبليط، تطابق الحروف).'],
     'shape': (it) => [
       'النص بيطلع مقطّع أو معكوس: ' + it.detail,
@@ -128,7 +137,7 @@
     'type-changed': (it) => ['كائنات تغيّر نوعها: ' + (it.list || []).join('، ') + '. رجّع نفس النوع.'],
     'odd-objects': (it) => ['تغيّرت كائنات غير متوقعة: ' + (it.list || []).join('، ') + '. اشرح ليش تغيّرت، ولو مو مقصودة رجّعها للأصل.'],
     'empty': (it) => ['ترجمات فاضية. عبّها بترجمة بشرية (مو آلية). أمثلة: ' + (it.examples || []).join('، ')],
-    'untranslated': (it) => ['نصوص ما تترجمت. ترجمها، وخلّ الأسماء وأسماء العناصر لاتينية حسب القاعدة. أمثلة: ' + (it.examples || []).join('، ')],
+    'untranslated': (it) => ['راجع النصوص المطابقة للإنجليزي حسب نطاق التعريب. استثنِ الأسماء المقصودة وترجم ما يدخل ضمن النطاق فقط. أمثلة: ' + (it.examples || []).join('، ')],
     'over-en': () => ['العربي مكتوب فوق الإنجليزي. انسخ ملف الإنجليزي نسختين: الأصلية تبقى English، والثانية عربية بخانة لغة ثانية اسمها «العربية».'],
     'no-locale': () => ['فيه جدول عربي بس ما فيه Locale عربي. أضف كائن Locale بكود ar واسمه «العربية» بنفس طريقة اللغات الموجودة.'],
     'locale-name': () => ['اسم خانة اللغة لازم يكون «العربية». غيّر الاسم بس.'],
@@ -180,7 +189,7 @@
     L.push('أنت تشتغل على تعريب ألعاب خالد. ابدأ بالتحليل، ولا تعطيني نسخ بالتخمين.', '');
     L.push('[السياق]'); L.push(...ctx); L.push('');
     L.push('[المشكلة]');
-    if (symptom) L.push('اللي بيطلع بالشاشة: ' + SYMPTOMS[symptom].label + ' (' + SYMPTOMS[symptom].see + ').');
+    if (symptom) L.push('العَرَض المرتبط بالفحص: ' + SYMPTOMS[symptom].label + ' (' + SYMPTOMS[symptom].see + ').');
     if (problem) L.push(problem);
     L.push('', '[المطلوب]'); L.push(...steps);
     L.push('', '[القواعد]'); L.push(...RULES.map((r) => '- ' + r));

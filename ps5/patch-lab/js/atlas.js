@@ -77,7 +77,13 @@
     const lin = res.layout === 'tiled' ? asTiled : stored;
     res.linear = stats(lin);
     const rc = res.layout === 'tiled' ? rcTil : rcLin;
-    if (rc) res.inside = rc;
+    if (rc) {
+      res.inside = rc;
+      if (rects.length && res.layout !== 'unknown') {
+        const mirrored = rects.map((r) => ({ ...r, y: h - r.y - r.h }));
+        res.mirrored = inRect(lin, w, h, mirrored);
+      }
+    }
     return res;
   }
 

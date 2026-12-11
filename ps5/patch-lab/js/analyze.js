@@ -5,6 +5,7 @@
   'use strict';
   const AR = () => PL.arabic;
   const SEV_RANK = { fail: 0, warn: 1, info: 2, ok: 3 };
+  const PART_LABEL = { fail: 'خربان', warn: 'يحتاج تأكد', ok: 'سليم حسب الفحص', unknown: 'ما تحقّق' };
   const cpHex = (cp) => 'U+' + cp.toString(16).toUpperCase().padStart(4, '0');
   const isArabic = (cp) => PL.arabic.isArabicCp(cp);
   const isArabicLetterish = (cp) => isArabic(cp) && !PL.arabic.isTransparent(cp) && cp !== 0x060C && cp !== 0x061B && cp !== 0x061F && cp !== 0x0640 && !(cp >= 0x0660 && cp <= 0x0669);
@@ -75,21 +76,39 @@
       for (const t of s.terms) rows.push({ key: t.term, ar: t.values[ai] || '', en: ei >= 0 ? t.values[ei] : undefined, src: s.name + ' / ' + (s.languages[ai].name || s.languages[ai].code), file: s.rec.name });
     }
 
-    /* original translation-ish entries, for English lookup by key */
-    const origEn = new Map();
-    const addOrig = (entries) => { for (const e of entries) { const t = e.en !== undefined ? e.en : e.text; if (t && !PL.arabic.AR_LETTER.test(t) && !origEn.has(e.key)) origEn.set(e.key, t); } };
-    for (const r of origs) if (r.text) addOrig(r.text.entries);
-    for (const ta of all(origs, 'textAssets')) if (ta.text) { try { addOrig(PL.formats.parse(ta.text, ta.name).entries); } catch (e) { /* ignore */ } }
-    /* games that keep one TextAsset per language and collection (Silksong: EN_Forge, FR_Forge…): the English of
-       FR_Forge is EN_Forge, never whichever language happened to load first */
+    /* English is paired by collection for localized TextAssets and standalone exports. */
     const LANG_TA = /^([A-Z]{2}(?:_TW)?)_(.+)$/;
+    const standalone = (records) => records.filter((r) => r.text).map((r) => ({
+      rec: r, name: r.name.replace(/\.(?:json|csv|tsv|txt|xml|po|pot|xlf|xliff)$/i, ''), entries: r.text.entries,
+    }));
+    const unityText = (records, englishOnly = false) => all(records, 'textAssets')
+      .filter((ta) => {
+        const name = ta.name || '';
+        if (!ta.text || /^char_?list|^LineBreaking/i.test(name)) return false;
+        const locale = LANG_TA.exec(name)?.[1];
+        return locale === 'EN' || (!englishOnly && !locale);
+      })
+      .map((ta) => ({ name: ta.name, entries: PL.formats.parse(ta.text, ta.name).entries }));
+    const origEn = new Map();
     const enByColl = new Map();
-    for (const ta of [...all(origs, 'textAssets'), ...all(patched, 'textAssets')]) {
-      const m = LANG_TA.exec(ta.name || '');
-      if (!m || m[1] !== 'EN' || !ta.text || enByColl.has(m[2]) || PL.arabic.AR_LETTER.test(ta.text)) continue;
-      try { enByColl.set(m[2], new Map(PL.formats.parse(ta.text, ta.name).entries.map((e) => [e.key, e.text]))); } catch (e) { /* ignore */ }
+    const plainPatched = standalone(patched);
+    const originalText = [...standalone(origs), ...unityText(origs)];
+    for (const { name, entries } of [...originalText, ...plainPatched, ...unityText(patched, true)]) {
+      const m = LANG_TA.exec(name || '');
+      if (!m || m[1] !== 'EN' || enByColl.has(m[2]) || entries.some((e) => PL.arabic.AR_LETTER.test(e.text))) continue;
+      enByColl.set(m[2], new Map(entries.map((e) => [e.key, e.text])));
     }
-    const enFor = (taName, key) => { const m = LANG_TA.exec(taName || ''); const c = m && enByColl.get(m[2]); return c ? c.get(key) : origEn.get(key); };
+    for (const { name, entries } of originalText) {
+      if (LANG_TA.test(name || '')) continue;
+      for (const e of entries) {
+        const value = e.en ?? e.text;
+        if (value && !PL.arabic.AR_LETTER.test(value) && !origEn.has(e.key)) origEn.set(e.key, value);
+      }
+    }
+    const enFor = (name, key) => {
+      const match = LANG_TA.exec(name || '');
+      return match ? enByColl.get(match[2])?.get(key) : origEn.get(key);
+    };
 
     /* TextAssets inside Unity files */
     for (const ta of all(patched, 'textAssets')) {
@@ -101,19 +120,17 @@
       }
       let parsed;
       try { parsed = PL.formats.parse(ta.text, ta.name); } catch (e) { parsed = { entries: [] }; }
-      for (const e of parsed.entries) if (e.text) rows.push({ key: e.key, ar: e.text, en: e.en !== undefined ? e.en : enFor(ta.name, e.key), src: 'TextAsset ' + ta.name, file: ta.rec.name });
+      for (const e of parsed.entries) rows.push({ key: e.key, ar: e.text, en: e.en !== undefined ? e.en : enFor(ta.name, e.key), src: 'TextAsset ' + ta.name, file: ta.rec.name });
     }
     /* other Arabic strings found in objects */
     for (const s of all(patched, 'arabicStrings')) rows.push({ key: s.obj + (s.field ? ' › ' + s.field : ''), ar: s.text, src: s.obj, file: s.rec.name });
 
     /* plain translation files */
-    for (const r of patched) {
-      if (!r.text) continue;
-      const ents = r.text.entries;
+    for (const { rec: r, name, entries: ents } of plainPatched) {
       const ratio = PL.formats.arabicRatio(ents);
       facts.textFiles.push({ name: r.name, format: r.text.format, n: ents.length, ratio });
       if (!ents.length || ratio === 0) { facts.noArabicFiles.push(r.name); continue; }
-      for (const e of ents) rows.push({ key: e.key, ar: e.text, en: e.en !== undefined ? e.en : origEn.get(e.key), src: r.name, file: r.name });
+      for (const e of ents) rows.push({ key: e.key, ar: e.text, en: e.en !== undefined ? e.en : enFor(name, e.key), src: r.name, file: r.name });
     }
     rows.forEach((r, i) => { r.i = i; });
     return { rows, facts };
@@ -142,7 +159,7 @@
       if (r.kind === 'font') fromTtf(r.font ? r.font.full || r.name : r.name, r.ttf, r.side, r.name, null, 'file');
       if (r.scan) {
         for (const f of r.scan.fonts) fromTtf(f.name, f.ttf, r.side, r.name + ' › ' + f.file, f.pathId, 'unity');
-        for (const t of r.scan.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + t.file, group: r.id + ':' + t.file, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: t.source ? t.source.fileId : null, external: t.fallbacks.some(x=>x.fileId!==0), fallbacks: t.fallbacks.filter(x=>x.fileId===0).map((x) => String(x.pathId)), family: t.family || '', atlas: t.atlas || null, rects: t.rects || null });
+        for (const t of r.scan.tmpFonts) add({ kind: 'tmp', name: t.name, side: r.side, file: r.name + ' › ' + t.file, group: r.id + ':' + t.file, pathId: t.pathId, static: t.unicodes, mode: t.mode, method: t.method, source: t.source ? String(t.source.pathId) : null, sourceFile: t.source ? t.source.fileId : null, external: t.fallbacks.some(x=>x.fileId!==0), fallbacks: t.fallbacks.filter(x=>x.fileId===0).map((x) => String(x.pathId)), family: t.family || '', atlas: t.atlas || null, rects: t.rects || null, atlasWidth: t.atlasWidth, atlasHeight: t.atlasHeight, material: t.material });
       }
       if (r.payload) {
         for (const g of r.payload.groups) {
@@ -230,8 +247,27 @@
         if (t.mips !== ot.mips) d.push('MipCount: ' + ot.mips + ' ← ' + t.mips);
         const sizeOnly = d.length === 1 && (t.w !== ot.w || t.h !== ot.h) && t.mips === ot.mips;
         const fits = a.inside && a.inside.share >= 99;
-        if (sizeOnly && fits) item('fonts', 'info', 'أطلس «' + f.name + '» تكبّر بشكل متسق', d[0] + '، وجدول الحروف يطابق الأطلس الجديد (' + a.inside.share + '% من البكسلات داخل مستطيلات الحروف). هذا أسلوب الدمج اللي اشتغل في Silksong v20. تأكد بس إن _TextureWidth و_TextureHeight في الـMaterial نفس المقاس الجديد.', { code: 'atlas-grown' });
-        else if (d.length) item('fonts', 'warn', 'صيغة أطلس «' + f.name + '» اختلفت عن الأصل', d.join('؛ ') + (fits ? '' : '. وجدول الحروف ما يطابق الأطلس الجديد (' + (a.inside ? a.inside.share + '%' : '?') + ')') + '. قاعدتك: صيغة الأصل ما تتغير، غيّر البكسلات بس (أو كبّر الأطلس مع تحديث الجدول والـMaterial معًا).', { code: 'atlas-format' });
+        const sizes = [['عرض جدول الخط', f.atlasWidth, t.w], ['ارتفاع جدول الخط', f.atlasHeight, t.h],
+          ['_TextureWidth', f.material?.get('_TextureWidth'), t.w], ['_TextureHeight', f.material?.get('_TextureHeight'), t.h]];
+        const mismatched = sizes.filter(([, value, expected]) => Number.isFinite(value) && value !== expected);
+        if (mismatched.length) {
+          item('fonts', 'fail', 'أبعاد أطلس «' + f.name + '» ما تطابق الخط أو الخامة',
+            mismatched.map(([name, value, expected]) => name + ' = ' + value + '، المفترض ' + expected).join('؛ '), { code: 'atlas-dimensions' });
+        }
+        if (sizeOnly && fits && !mismatched.length) {
+          const verified = sizes.every(([, value, expected]) => value === expected);
+          item('fonts', verified ? 'ok' : 'info', 'مستطيلات الحروف تتوافق مع تكبير أطلس «' + f.name + '»',
+            d[0] + '، والتطابق ' + a.inside.share + '٪. ' + (verified ? 'أبعاد الخط والخامة مطابقة.' : 'تعذّر التحقق من بعض أبعاد الخط أو الخامة.'), { code: 'atlas-grown' });
+        } else if (d.length && !mismatched.length) {
+          item('fonts', 'warn', 'خصائص أطلس «' + f.name + '» تختلف عن الأصل',
+            d.join('؛ ') + '. راجع اتساق حجم الأطلس والجدول والخامة والتخزين.', { code: 'atlas-format' });
+        }
+        if (oa?.inside && oa.mirrored && a.inside && a.mirrored && a.inside.bright >= 128 &&
+            oa.inside.share >= 90 && oa.inside.share - oa.mirrored.share >= 25 &&
+            a.mirrored.share >= 90 && a.mirrored.share - a.inside.share >= 25) {
+          item('fonts', 'warn', 'تطابق أطلس «' + f.name + '» يرجّح انعكاس اتجاه Y',
+            'الأصل يطابق المستطيلات في اتجاهها الحالي، والمرقّع يطابقها بعد عكس Y (' + a.inside.share + '٪ ← ' + a.mirrored.share + '٪). قارن منطقة الحروف الجديدة وحدها قبل تغيير الأطلس.', { code: 'atlas-y' });
+        }
       }
     }
     if (hasArabicText && tmps.some((f) => f.side === 'patched' && f.mode === 0 && f.hasArabic)) {
@@ -276,7 +312,7 @@
       ['harakat', 'warn', 'حركات تشكيل', 'في محرك ما يشكّل الحركة تطلع منفصلة أو فوق حرف غلط.'],
       ['long-line', 'warn', 'أسطر طويلة مشكّلة بدون تقسيم', 'لو اللعبة قسمت السطر تلقائيًا بيطلع السطر الأخير فوق والأول تحت.'],
       ['empty', 'warn', 'ترجمات فاضية', 'مكانها بيطلع فاضي في اللعبة.'],
-      ['untranslated', 'warn', 'نصوص ما تترجمت', 'نفس النص الإنجليزي.'],
+      ['untranslated', 'warn', 'نصوص مطابقة للإنجليزي', 'راجعها حسب نطاق التعريب. قد تكون أسماء تُركت بالإنجليزية عمدًا.'],
       ['length', 'info', 'نصوص أطول بكثير من الإنجليزي', 'ممكن تطلع برا الإطار أو تنقص.'],
       ['names', 'info', 'أسماء لاتينية ما لقيتها في الترجمة', 'قاعدتك: الأسماء تبقى لاتينية.'],
     ];
@@ -297,7 +333,9 @@
     for (const r of patched) if (r.text) for (const n of r.text.notes) item('files', n.sev, '«' + r.name + '»: ' + n.msg, '');
     if (facts.encodedAssets.length) item('texts', 'info', 'نصوص مشفّرة أو مرمّزة', 'ما أقدر أقرأ: ' + facts.encodedAssets.slice(0, 5).join('، ') + '. بعض الألعاب تشفّر ملفات اللغة.');
     if (rows.length && !byCode.has('shape') && arabicRows) item('texts', 'ok', 'التشكيل والاتجاه مناسبين لـ' + PROFILE_SHORT[profile], arabicRows + ' نص عربي');
-    if (rows.length && !rows.some((r) => r.en !== undefined)) item('texts', 'info', 'ما فيه نص إنجليزي للمقارنة', 'ما قدرت أتأكد من المتغيرات ({0} و<b>). ارفع الملفات الأصلية في خانة «الأصلية».');
+    const withoutEnglish = rows.filter((r) => r.a.state !== 'none' && typeof r.en !== 'string').length;
+    if (withoutEnglish) item('texts', 'warn', 'متغيرات ' + withoutEnglish + ' نص عربي ما تحققت منها',
+      'ما توفر مرجع إنجليزي مطابق لهذي النصوص. ارفع جدول الإنجليزي لنفس المجموعة في «الأصلية».', { code: 'token-no-source' });
 
     /* --- fonts --- */
     const fonts = gatherFonts(recs);
@@ -311,13 +349,17 @@
     for (const f of active) for (const c of f.cover) union.add(c);
     const tmps = active.filter((f) => f.kind === 'tmp');
     const viaFallback = [], unresolved = [], ownTable = [];
+    /* a font that other fonts only borrow from (Arabic SDF in Silksong) is not the fix: the screen draws with the main font */
+    const borrowed = new Set(tmps.flatMap((t) => t.fallbackFonts || []));
     for (const t of tmps) {
       if (t.external || t.fallbacks.length !== t.fallbackFonts.length) unresolved.push(t.name);
       const indirect = needAr.filter(c => !t.static.has(c) && t.cover.has(c));
-      if (t.side === 'patched' && !indirect.length && needAr.filter((c) => t.static.has(c)).length >= needAr.length * 0.9) ownTable.push(t.name);
+      /* a font that carries all but a handful of the needed letters in its own table is the v20 fix; the few left out are named, not hidden */
+      const ownMiss = needAr.filter((c) => !t.static.has(c));
+      if (t.side === 'patched' && !borrowed.has(t) && needAr.length && ownMiss.length <= Math.max(2, Math.floor(needAr.length * 0.03))) ownTable.push({ name: t.name, miss: ownMiss });
       /* static TMP font whose Arabic comes only through fallbacks: on PS5 this drew boxes (Silksong v15–v19); merging fixed it (v20) */
       /* old TMP assets (Silksong) have no population mode: without a source font they cannot add glyphs either */
-      const isStatic = t.mode === 0 || ((t.mode === null || t.mode === undefined) && !t.sourceFont);
+      const isStatic = t.mode === 0 || ((t.mode === null || t.mode === undefined) && !t.source);
       if (indirect.length && isStatic && opts.target === 'PS5' && t.side === 'patched') viaFallback.push({ t, indirect });
       else if (indirect.length) item('fonts','warn',t.name+' • '+indirect.length+' حرف خارج الجدول الأساسي','التغطية تعتمد على مصدر ديناميكي أو خط بديل. اختبر الشاشة التي تستخدم هذا الخط. '+indirect.slice(0,8).map(c=>'U+'+c.toString(16).toUpperCase()).join(' '),{code:'indirect'});
       const prev = oFonts.filter(o=>o.kind==='tmp' && o.name===t.name);
@@ -327,11 +369,21 @@
       }
     }
     if (unresolved.length) item('fonts', 'warn', unresolved.length + ' خط يشير لخط بديل في ملف ثاني أو مرجعه ما انحل', 'ارفع الملف المرتبط وتحقق من مرجع الملف (FileID) والكائن (PathID) معًا.', { code: 'fallback-unresolved', fonts: unresolved });
-    if (ownTable.length) item('fonts', 'ok', 'كل الحروف العربية داخل جدول الخط نفسه: ' + ownTable.join('، '), 'ما يعتمد على خط بديل. هذا اللي اشتغل في Silksong v20.', { fonts: ownTable });
+    if (ownTable.length) {
+      const full = ownTable.filter((o) => !o.miss.length), part = ownTable.filter((o) => o.miss.length);
+      if (full.length) item('fonts', 'ok', 'كل الحروف العربية داخل جدول الخط نفسه: ' + full.map((o) => o.name).join('، '), 'ما يعتمد على خط بديل. هذا اللي اشتغل في Silksong v20.', { fonts: full.map((o) => o.name) });
+      for (const o of part) {
+        const uses = o.miss.map((c) => { const ch = String.fromCodePoint(c); return { c, n: rows.filter((r) => r.a.state !== 'none' && String(r.ar).includes(ch)).length }; });
+        item('fonts', 'ok', 'حروف النص داخل جدول « ' + o.name + ' » نفسه (' + (needAr.length - o.miss.length) + ' من ' + needAr.length + ')', 'ما يعتمد على خط بديل. هذا اللي اشتغل في Silksong v20.', { fonts: [o.name] });
+        item('fonts', 'warn', o.miss.length + ' رمز ناقص من جدول « ' + o.name + ' »: ' + uses.map((u) => String.fromCodePoint(u.c) + ' ' + cpHex(u.c)).join('، '),
+          'مستخدم في ' + uses.map((u) => u.n + ' نص').join('، ') + '. مكانه بيطلع مربع في الشاشات اللي تستخدم هذا الخط.',
+          { code: 'own-missing', fonts: [o.name], chars: o.miss, uses });
+      }
+    }
     if (viaFallback.length) {
       const all = [...new Set(viaFallback.flatMap((x) => x.indirect))];
-      item('fonts', 'fail', viaFallback.length + ' خط TextMeshPro ثابت يعتمد على الخط البديل للعربي: بيطلع مربعات',
-        'الحروف العربية (' + all.length + ') مو داخل جدول هالخطوط نفسها، توصلها بس عن طريق خط بديل (Fallback). على PS5 هذا طلع مربعات في Silksong (v15 إلى v19) مع إن الخط البديل فيه كل الحروف، ولما دمجنا الحروف في جدول وأطلس الخط نفسه (v20) اشتغل. ليش ما ينسأل البديل؟ للحين ما نعرف، فلا تعتمد عليه.',
+      item('fonts', 'fail', viaFallback.length + ' خط TextMeshPro ثابت يعتمد على البديل للعربي وقد يظهر مربعات',
+        'رصدت ' + all.length + ' رمز عربي خارج الجداول الأساسية وموجودًا في الخطوط البديلة. في Silksong كانت النتيجة مربعات في v15–v19، واشتغل خط القصيدة بعد الدمج في v20. ينطبق التحذير على الشاشات التي تستخدم الخطوط المذكورة. تقييم باقي الشاشات يحتاج معرفة الخط المستخدم فيها.',
         { code: 'fallback-only', fonts: viaFallback.map((x) => x.t.name), chars: all });
     }
     const fontStats = { need: need.size, needArabic: needAr.length, missing: [], missingOther: [] };
@@ -474,14 +526,22 @@
     for (const it of allItems) counts[it.sev]++;
     for (const k in sections) sections[k].sort((a, b) => SEV_RANK[a.sev] - SEV_RANK[b.sev]);
     const verdict = counts.fail ? 'fail' : counts.warn ? 'warn' : 'ok';
-    const partOf = (k) => sections[k].some((i) => i.sev === 'fail') ? 'fail' : sections[k].some((i) => i.sev === 'warn') ? 'warn' : sections[k].length ? 'ok' : null;
+    const partOf = (k) => sections[k].some((i) => i.sev === 'fail') ? 'fail' : sections[k].some((i) => i.sev === 'warn') ? 'warn' : sections[k].some((i) => i.sev === 'ok') ? 'ok' : 'unknown';
     const parts = ['fonts', 'texts', 'files', 'rules'].map((k) => ({ id: k, v: partOf(k) })).filter((x) => x.v);
     const firstFail = allItems.filter((i) => i.sev === 'fail').sort((a, b) => priority(a) - priority(b))[0];
     const WARN_FIRST = ['profile', 'nofonts', 'tmp-some', 'uncompressed', 'over-en'];
     const wp = (it) => { const i = WARN_FIRST.indexOf(it.code); return i < 0 ? 99 : i; };
     const firstWarn = allItems.filter((i) => i.sev === 'warn').sort((a, b) => wp(a) - wp(b))[0];
-    const headline = verdict === 'fail' ? 'خربان: لا تركّبه' : verdict === 'warn' ? 'يحتاج تأكد قبل التركيب' : 'سليم حسب الفحص';
-    const sub = verdict === 'fail' ? firstFail.title : verdict === 'warn' ? firstWarn.title : 'جرّبه على السوني وصوّر الشاشة: الحكم الأخير من الشاشة.';
+    const fallbackTargets = new Set(tmps.flatMap(t => t.fallbackFonts));
+    const ownNames = new Set(ownTable.map((o) => o.name));
+    const coveredMain = tmps.filter(t => t.side === 'patched' && !fallbackTargets.has(t) && ownNames.has(t.name));
+    const fallbackRisk = firstFail?.code === 'fallback-only' && allItems.every(i => i.sev !== 'fail' || i.code === 'fallback-only');
+    const headline = fallbackRisk
+      ? (coveredMain.length ? 'تغطية جزئية للعربي • لا تركّبها لكل الشاشات قبل مراجعة الخطوط' : 'لا تركّبها قبل إصلاح الخطوط • خطر ظهور مربعات')
+      : verdict === 'fail' ? 'لا تركّبها قبل إصلاح الأخطاء' : verdict === 'warn' ? 'يحتاج تأكد قبل التركيب' : 'سليم حسب الفحص';
+    const sub = fallbackRisk ? firstFail.title + ' — ' + firstFail.fonts.join('، ') +
+      (coveredMain.length ? ' • حروف النص موجودة في جدول ' + coveredMain.map(t => t.name).join('، ') : '')
+      : verdict === 'fail' ? firstFail.title : verdict === 'warn' ? firstWarn.title : 'جرّبه على السوني وصوّر الشاشة: الحكم الأخير من الشاشة.';
     const SECTION_TITLES = { fonts: 'الخطوط', texts: 'النصوص', files: 'الملفات', rules: 'قواعدك' };
     const out = {
       verdict, headline, sub, counts, parts, profile, profileWhy: prof.why, profileSure: prof.sure, target: opts.target,
@@ -492,7 +552,7 @@
     return PL.fixes ? PL.fixes.attach(out, recs) : out;
   }
   function priority(it) {
-    const order = ['noarabic', 'tmp-noarabic', 'platform', 'fallback-only', 'missing', 'shape', 'mojibake', 'hash', 'header-diff', 'bundle-diff'];
+    const order = ['platform', 'noarabic', 'tmp-noarabic', 'fallback-only', 'missing', 'shape', 'mojibake', 'hash', 'header-diff', 'bundle-diff'];
     const i = order.indexOf(it.code);
     return i < 0 ? 99 : i;
   }
@@ -514,7 +574,8 @@
     L.push('الملفات: ' + files.filter((f) => f.side === 'patched').map((f) => f.name).join('، '));
     if (files.some((f) => f.side === 'original')) L.push('الأصلية: ' + files.filter((f) => f.side === 'original').map((f) => f.name).join('، '));
     L.push('النصوص: ' + rep.stats.rows + ' (عربي ' + rep.stats.arabicRows + ')');
-    if (rep.expect && rep.expect.length) L.push('المتوقع بالشاشة: ' + rep.expect.map((e) => e.label).join('، '));
+    if (rep.parts?.length) L.push(rep.parts.map((p) => rep.sections.find((s) => s.id === p.id).title + ': ' + PART_LABEL[p.v]).join(' · '));
+    if (rep.expect && rep.expect.length) L.push('أعراض محتملة بالشاشة: ' + rep.expect.map((e) => e.label).join('، '));
     for (const s of rep.sections) {
       if (!s.items.length) continue;
       L.push('', '[' + s.title + ']');
@@ -530,5 +591,5 @@
     return L.join('\n');
   }
 
-  PL.analyze = { analyze, toText, gatherRows, gatherFonts, neededChars, stripMarkup, cpHex, PROFILE_SHORT };
+  PL.analyze = { analyze, toText, gatherRows, gatherFonts, neededChars, stripMarkup, cpHex, PROFILE_SHORT, PART_LABEL };
 })(globalThis.PL = globalThis.PL || {});

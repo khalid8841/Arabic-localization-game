@@ -10,7 +10,7 @@
 
   const AR_ANY = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
   const AR_LETTER = /[ء-يٱ-ۓﭐ-﷿ﹰ-ﻼ]/;
-  const TOKEN_RE = /\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}|<[^<>]+>|%(?:\d+\$)?[-+#0]*\d*(?:\.\d+)?[sdifuxXeEgGc@]|\[\/?[A-Za-z][^\]\n]{0,40}\]|\\[nrt]/g;
+  const TOKEN_RE = /\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}|<[^<>]+>|%%|%(?:\d+\$)?[-+#0]*\d*(?:\.\d+)?[sdifuxXeEgGc@]|\[\/?[A-Za-z][^\]\n]{0,40}\]|\\[nrt]/g;
   const REVERSED_RE = /\}[A-Za-z_][A-Za-z0-9_.:]*\{|>[A-Za-z]+\/</;
   const MOJIBAKE_RE = /[ØÙÚÛ][\u0080-¿ŒœŠšŸŽžƒˆ˜–-•…‰‹›€™]/;
   const CONTROL_RE = /[​-‏‪-‮⁦-⁩؜﻿­]/g;
@@ -107,7 +107,7 @@
     return 'النص مقلوب مسبقًا والمحرك يرتّبه بنفسه: بيطلع معكوس';
   }
 
-  function tokens(s) { return (s.match(TOKEN_RE) || []); }
+  function tokens(s) { return (s.match(TOKEN_RE) || []).filter((token) => token !== '%%'); }
   function multiset(arr) { const m = new Map(); for (const x of arr) m.set(x, (m.get(x) || 0) + 1); return m; }
   function tokenDiff(en, ar) {
     const a = multiset(tokens(en)), b = multiset(tokens(ar));
@@ -155,13 +155,13 @@
     const st = state(ar);
     const f = { state: st.state, issues: [] };
     const add = (sev, code, msg) => f.issues.push({ sev, code, msg });
-    if (!ar.trim()) add('warn', 'empty', 'الترجمة فاضية');
+    if (!ar.trim() && typeof row.en === 'string' && row.en.trim()) add('warn', 'empty', 'الترجمة فاضية');
     if (MOJIBAKE_RE.test(ar) || ar.includes('�')) add('fail', 'mojibake', 'ترميز تالف (حروف مثل Ø§ أو �): بتطلع رموز غريبة');
     if (st.state !== 'none') {
       const ft = fit(st.state, profile);
       if (ft === 'bad') add('fail', 'shape', whyBad(st.state, profile));
       else if (ft === 'soft') add('warn', 'shape-soft', 'النص مشكّل مسبقًا: يشتغل غالبًا بس بدون ربط ذكي للحروف');
-    } else if (row.en && /[A-Za-z]{3}/.test(row.en) && ar.trim() && ar.trim() === row.en.trim()) add('warn', 'untranslated', 'نفس النص الإنجليزي (ما تترجم)');
+    } else if (row.en && /[A-Za-z]{3}/.test(row.en) && ar.trim() && ar.trim() === row.en.trim()) add('warn', 'untranslated', 'مطابق للإنجليزي، قد يكون مقصودًا');
     if (REVERSED_RE.test(ar)) add('fail', 'reversed-token', 'متغير أو وسم مقلوب مثل }name{ أو >b/<');
     if (row.en !== undefined && row.en !== null) {
       const d = tokenDiff(row.en, ar);

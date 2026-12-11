@@ -127,10 +127,10 @@
     $('vs').textContent = r.sub || '';
     const ex = r.expect || [];
     $('vx').hidden = !ex.length;
-    const PW = { fail: 'خربان', warn: 'يحتاج تأكد', ok: 'سليم' }, PN = { fonts: 'الخطوط', texts: 'النصوص', files: 'الملفات', rules: 'قواعدك' };
+    const PW = PL.analyze.PART_LABEL, PN = { fonts: 'الخطوط', texts: 'النصوص', files: 'الملفات', rules: 'قواعدك' };
     const parts = (r.parts || []).map((p) => PN[p.id] + ': ' + PW[p.v]).join(' · ');
     $('vx').hidden = !ex.length && !parts;
-    $('vx').textContent = [parts, ex.length ? 'المتوقع بالشاشة: ' + ex.map((e) => e.label).join('، ') : ''].filter(Boolean).join(' — ');
+    $('vx').textContent = [parts, ex.length ? 'أعراض محتملة بالشاشة: ' + ex.map((e) => e.label).join('، ') : ''].filter(Boolean).join(' — ');
     const meta = [];
     if (r.profile) meta.push('المحرك: ' + PL.analyze.PROFILE_SHORT[r.profile] + (S.opts.profile === 'auto' ? ' (تلقائي)' : ''));
     if (r.stats && r.stats.rows) meta.push(r.stats.rows + ' نص، ' + r.stats.arabicRows + ' منها عربي');
