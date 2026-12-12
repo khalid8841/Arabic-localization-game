@@ -1,0 +1,12 @@
+# name  repo-url  commit   (the exact commits built and tested on 2026-12-12)
+repak                https://github.com/trumank/repak                   355b5f62f51959c7cc6dd5a51708646ef483065d
+retoc                https://github.com/trumank/retoc                   885a8dae740cb1ce1e41ff2e74f67f9f0c118237
+HDiffPatch           https://github.com/sisong/HDiffPatch               06961361340085ddb2a551775dc402172b8ca67c
+msdf-atlas-gen       https://github.com/Chlumsky/msdf-atlas-gen         6148900d59423059bafde2f51a0cb303184404bd
+Il2CppDumper         https://github.com/Perfare/Il2CppDumper            4741d46ba9cd6159c5d853eb9d6fc48b4bfa2b1a
+UndertaleModTool     https://github.com/UnderminersTeam/UndertaleModTool d73b2cbe89675cc197033f5572c5eb635e67089a
+UABEA                https://github.com/nesrak1/UABEA                   057e2f6ae67ebc94a38faca9f946f8577162fa99
+UE4localizationsTool https://github.com/amrshaheen61/UE4localizationsTool 20b5640fc0d715042c5da73bd369aafc56ea1b28
+gdsdecomp            https://github.com/bruvzg/gdsdecomp                e2780fcc73ab14083967d3945e513d1f6af1dbd0
+PS4PKGTool           https://github.com/pearlxcore/PS4PKGTool           bac26c627585c8a0d5f0e135dd2604a3526de454
+UnityPy              https://github.com/K0lb3/UnityPy                   4d3022d5a5d338d922e659442858920b9d2a3310
