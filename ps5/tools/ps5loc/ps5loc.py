@@ -123,13 +123,17 @@ def fork(name):
 
 def baseline(p):
     p = pathlib.Path(p); h = hashlib.sha256(); n = 0
-    with open(p, "rb") as f:
-        for c in iter(lambda: f.read(1 << 22), b""): h.update(c); n += len(c)
-    rec = {"file": p.name, "size": n, "sha256": h.hexdigest(), "time": datetime.datetime.now(datetime.timezone.utc).isoformat()}
-    print(json.dumps(rec, ensure_ascii=False)); 
     try:
-        import blake3; print("blake3:", blake3.blake3(open(p, "rb").read()).hexdigest())
-    except Exception: print("blake3: غير متوفر هنا (pip install blake3) — dump-forge يحسبه على السوني")
+        import blake3; b3 = blake3.blake3()
+    except Exception:
+        b3 = None
+    with open(p, "rb") as f:
+        for c in iter(lambda: f.read(1 << 22), b""):
+            h.update(c); n += len(c)
+            if b3: b3.update(c)
+    rec = {"file": p.name, "size": n, "sha256": h.hexdigest(), "time": datetime.datetime.now(datetime.timezone.utc).isoformat()}
+    print(json.dumps(rec, ensure_ascii=False))
+    print("blake3:", b3.hexdigest() if b3 else "غير متوفر هنا (pip install blake3) — dump-forge يحسبه على السوني")
 
 if __name__ == "__main__":
     a = sys.argv[1:]
