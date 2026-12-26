@@ -1,15 +1,15 @@
 {
  "id": "com.khalid.prismhome",
- "version": "3.2.0",
+ "version": "3.3.0",
  "type": "web",
  "title": "PRISM",
  "appDescription": "واجهة رئيسية لشاشات LG",
  "iconUri": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/icon.png",
  "sourceUrl": "https://github.com/khalid8841/Arabic-localization-game/tree/lg",
  "rootRequired": true,
- "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.2.0_all.ipk",
+ "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.3.0_all.ipk",
  "ipkHash": {
-  "sha256": "0dbf853e367969c8040b83baec0371f468a260ed3296c97aede3be5373995172"
+  "sha256": "6becfc113e13afa8d67287036e9a3f36345399e7cfbd44958a7f3978ee6a234b"
  },
- "ipkSize": 656900
+ "ipkSize": 672272
 }
