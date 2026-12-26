@@ -1,0 +1,32 @@
+{
+ "paging": {
+  "page": 1,
+  "count": 1,
+  "maxPage": 1,
+  "itemsTotal": 1
+ },
+ "packages": [
+  {
+   "id": "com.khalid.prismhome",
+   "title": "PRISM",
+   "iconUri": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/icon.png",
+   "manifestUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/manifest.json",
+   "manifest": {
+    "id": "com.khalid.prismhome",
+    "version": "3.1.0",
+    "type": "web",
+    "title": "PRISM",
+    "appDescription": "واجهة رئيسية لشاشات LG",
+    "iconUri": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/icon.png",
+    "sourceUrl": "https://github.com/khalid8841/Arabic-localization-game/tree/lg",
+    "rootRequired": true,
+    "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.1.0_all.ipk",
+    "ipkHash": {
+     "sha256": "a3db2f155573caa1c0fd6225e2190a60c95a6c0da5c864161443beffbc835a4f"
+    },
+    "ipkSize": 654430
+   },
+   "shortDescription": "<p>PRISM: واجهة رئيسية تفتح بدل واجهة LG. ثبّتها وافتحها مرة، وهي تجهّز نفسها، وبعدها اختر PRISM من Home Chooser عشان يفتحها زر الهوم.</p><p>تحتاج روت، وHomebrew Channel 0.8.0 أو أحدث على شاشات 2026.</p>"
+  }
+ ]
+}
