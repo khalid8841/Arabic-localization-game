@@ -1,15 +1,15 @@
 {
  "id": "com.khalid.prismhome",
- "version": "3.6.0",
+ "version": "3.6.1",
  "type": "web",
  "title": "No Limit TV",
  "appDescription": "واجهة رئيسية لشاشات LG",
  "iconUri": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/icon.png",
  "sourceUrl": "https://github.com/khalid8841/Arabic-localization-game/tree/lg",
  "rootRequired": true,
- "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.6.0_all.ipk",
+ "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.6.1_all.ipk",
  "ipkHash": {
-  "sha256": "a4de6f799a4638f8119ecf19cea238262e4d0c4ebb7164d8a930249e67dcbfe3"
+  "sha256": "fa5a8192b2346b77d141fb133e6ca5e0a2c3b0a4c3d574ca4dcebfd4898a80a9"
  },
- "ipkSize": 918796
+ "ipkSize": 918764
 }
