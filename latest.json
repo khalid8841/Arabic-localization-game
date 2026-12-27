@@ -1,14 +1,15 @@
 {
- "code": 18,
- "version": "2.7",
+ "code": 19,
+ "version": "2.8",
  "date": "2026-12-27",
  "size": 2322677,
- "sha256": "483e9ffdeaed8c10e671b699339503df1451bca01a5037f6511c0d75443acab8",
+ "sha256": "b7dbf49747ef9227b14e80a2cc9a24953b7fae103b2f6717ec3d16b6123947e2",
  "apk": [
-  "v/No-Limit-TV-2.7.apk",
+  "v/No-Limit-TV-2.8.apk",
   "PRISM-TV.apk"
  ],
  "new": [
-  "السلاسة رجعت مثل قبل"
+  "السلاسة رجعت مثل قبل",
+  "أقسام الإعدادات على اليسار"
  ]
 }
