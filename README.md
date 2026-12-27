@@ -1,4 +1,4 @@
-# PRISM
+# No Limit TV
 
 واجهة رئيسية لشاشات LG اللي فيها روت، تنضاف من Homebrew Channel.
 
@@ -9,9 +9,9 @@ https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/apps.js
 ```
 
 1. افتح Homebrew Channel، ومن الإعدادات اختر Add repository واكتب الرابط.
-2. ارجع لقائمة التطبيقات، ثبّت PRISM وافتحها مرة. تجهّز نفسها لحالها.
-3. ثبّت Home Chooser من نفس القائمة، وافتحه واختر PRISM، ويصير زر الهوم يفتحها.
+2. ارجع لقائمة التطبيقات، ثبّت No Limit TV وافتحها مرة. تجهّز نفسها لحالها.
+3. ثبّت Home Chooser من نفس القائمة، وافتحه واختر No Limit TV، ويصير زر الهوم يفتحها.
 
 تحتاج روت، وعلى شاشات 2026 (webOS 26) تحتاج Homebrew Channel 0.8.0 أو أحدث.
 
-هالفرع فيه ملفات PRISM بس، وما له علاقة بباقي المستودع.
+هالفرع فيه ملفات No Limit TV بس، وما له علاقة بباقي المستودع.

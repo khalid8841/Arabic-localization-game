@@ -8,25 +8,25 @@
  "packages": [
   {
    "id": "com.khalid.prismhome",
-   "title": "PRISM",
+   "title": "No Limit TV",
    "iconUri": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/icon.png",
    "manifestUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/manifest.json",
    "manifest": {
     "id": "com.khalid.prismhome",
-    "version": "3.3.0",
+    "version": "3.4.0",
     "type": "web",
-    "title": "PRISM",
+    "title": "No Limit TV",
     "appDescription": "واجهة رئيسية لشاشات LG",
     "iconUri": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/icon.png",
     "sourceUrl": "https://github.com/khalid8841/Arabic-localization-game/tree/lg",
     "rootRequired": true,
-    "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.3.0_all.ipk",
+    "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.4.0_all.ipk",
     "ipkHash": {
-     "sha256": "6becfc113e13afa8d67287036e9a3f36345399e7cfbd44958a7f3978ee6a234b"
+     "sha256": "54a26d756e70652bdb71c71ebe2562f5ba008b66661f5b486f114218fc0e1658"
     },
-    "ipkSize": 672272
+    "ipkSize": 910342
    },
-   "shortDescription": "<p>PRISM: واجهة رئيسية تفتح بدل واجهة LG. ثبّتها وافتحها مرة، وهي تجهّز نفسها، وبعدها اختر PRISM من Home Chooser عشان يفتحها زر الهوم.</p><p>تحتاج روت، وHomebrew Channel 0.8.0 أو أحدث على شاشات 2026.</p>"
+   "shortDescription": "<p>No Limit TV: واجهة رئيسية تفتح بدل واجهة LG. ثبّتها وافتحها مرة، وهي تجهّز نفسها، وبعدها اختر No Limit TV من Home Chooser عشان يفتحها زر الهوم.</p><p>تحتاج روت، وHomebrew Channel 0.8.0 أو أحدث على شاشات 2026.</p>"
   }
  ]
 }
