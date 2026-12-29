@@ -13,18 +13,18 @@
    "manifestUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/manifest.json",
    "manifest": {
     "id": "com.khalid.prismhome",
-    "version": "3.8.0",
+    "version": "3.8.1",
     "type": "web",
     "title": "No Limit TV",
     "appDescription": "واجهة رئيسية لشاشات LG",
     "iconUri": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/icon.png",
     "sourceUrl": "https://github.com/khalid8841/Arabic-localization-game/tree/lg",
     "rootRequired": true,
-    "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.8.0_all.ipk",
+    "ipkUrl": "https://raw.githubusercontent.com/khalid8841/Arabic-localization-game/lg/com.khalid.prismhome_3.8.1_all.ipk",
     "ipkHash": {
-     "sha256": "cf53726da6d8f792c21b05be1788bb4a1fabc05c1baba48eed1b6718f47ca06d"
+     "sha256": "a45448589d3992d4938d688ceda5be77d510ab423be5ef312512824da2d79bef"
     },
-    "ipkSize": 3251442
+    "ipkSize": 3252284
    },
    "shortDescription": "<p>No Limit TV: واجهة رئيسية تفتح بدل واجهة LG. ثبّتها وافتحها مرة، وهي تجهّز نفسها، وبعدها اختر No Limit TV من Home Chooser عشان يفتحها زر الهوم.</p><p>تحتاج روت، وHomebrew Channel 0.8.0 أو أحدث على شاشات 2026.</p>"
   }
